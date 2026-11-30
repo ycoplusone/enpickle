@@ -1,0 +1,9 @@
+{#- 첨부파일 썸네일 (fname, slot 필요) : 이미지면 작은 미리보기, 그 외는 확장자 표시. 클릭 시 원본 새 탭 -#}
+{%- if fname -%}
+{%- set file_url = url_for('marco_qna_bp.marco_qna_file', filename=fname) -%}
+<a class="thumb" href="{{ file_url }}" target="_blank" rel="noopener" title="{{ fname }} (클릭하면 원본)">
+{%- if fname.rsplit('.', 1)[-1]|lower in ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] -%}
+<img src="{{ file_url }}" alt="파일{{ slot }}" loading="lazy">
+{%- else -%}📎 {{ fname.rsplit('.', 1)[-1]|upper if '.' in fname else '파일' }}{%- endif -%}
+</a>
+{%- endif -%}
