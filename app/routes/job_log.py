@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 
-from app.logics.job_log import macro_job_log, normalize_due_dt, normalize_ymd
+from app.logics.job_log import macro_job_log, normalize_due_dt, normalize_ymd, check_marco_job
 from app.logics.survey_join import MARCO_FLAGS
 
 # /survey_marco 추가 텍스트 항목과 최대 길이 (marco_info 컬럼 길이)
@@ -97,3 +97,25 @@ def survey_marco():
 
     seq = macro_job_log(job_nm, url_path, flag, marco_flag=marco_flag, sort=sort, due_dt=due_dt, extra=extra)
     return jsonify({'status': 'ok', 'seq': seq})
+
+
+@job_log_bp.route('/survey_marco/check', methods=['GET', 'POST'])
+def survey_marco_check():
+    """
+    url 등록 전 확인 (marco_info 조회만, 저장하지 않음)
+    입력 : job_nm (제목), url  — 둘 중 하나만 와도 됨 (form / query / JSON 모두 가능)
+    응답 : {"status": "same_data" | "similar_data" | "no_data", "count": n,
+            "data": [{"job_nm", "url", "flag", "due_dt", "ann_dt", "prize_nm", "prize_cnt"}, ...]}
+      - same_data    : url 이 같은 작업 1건
+      - similar_data : url 은 없고 제목이 비슷한(LIKE) 작업 n건 (최근 등록 순, 최대 100건)
+      - no_data      : 해당 없음 (data = [])
+    예) curl -X POST http://localhost:5000/survey_marco/check --data-urlencode "job_nm=설문" --data-urlencode "url=https://..."
+    """
+    data = request.get_json(silent=True) or {}
+    job_nm = request.values.get('job_nm') or data.get('job_nm') or ''
+    url = request.values.get('url') or data.get('url') or ''
+    if not str(job_nm).strip() and not str(url).strip():
+        return jsonify({'error': 'job_nm or url is required'}), 400
+
+    status, rows = check_marco_job(str(job_nm), str(url))
+    return jsonify({'status': status, 'count': len(rows), 'data': rows})

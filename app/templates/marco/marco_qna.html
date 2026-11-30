@@ -125,7 +125,7 @@
                     <td data-label="No">{{ row.seq }}</td>
                     <td class="phone" data-label="전화번호">{{ row.phone_number }}</td>
                     <td class="url" data-label="url">
-                        {% if row.url %}<a href="{{ row.url if '://' in row.url else 'https://' ~ row.url }}" target="_blank" rel="noopener" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
+                        {% if row.url %}<a href="{{ row.url|safe_href }}" target="_blank" rel="noopener" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
                     </td>
                     <td class="text" data-label="질문">{{ row.p_qution }}</td>
                     {% if row.a_ask and row.a_ask.strip() %}

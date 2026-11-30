@@ -104,7 +104,7 @@
                         <td data-label="점수">{{ row.score }}({{ row.ex_score }})</td>
                         <td data-label="URL">
                             {% if row.url %}
-                                <a href="{{ row.url }}" target="_blank" class="link-text" onclick="copyUrl(this);">{{ '★링크' if 'instagram' in row.url.lower() else '링크' }}</a>
+                                <a href="{{ row.url|safe_href }}" target="_blank" class="link-text" onclick="copyUrl(this);">{{ '★링크' if 'instagram' in row.url.lower() else '링크' }}</a>
                             {% endif %}
                         </td>
                         <td data-label="검색어">
