@@ -151,7 +151,7 @@
                     <td data-label="등록 번호" class="phone">{{ g.reg_phone or '-' }}</td>
                     <td class="job-nm" data-label="작업명">{{ g.job_nm or '' }}</td>
                     <td class="url" data-label="URL">
-                        {% if g.url %}<a href="{{ g.url if '://' in g.url else 'https://' ~ g.url }}" target="_blank" rel="noopener" title="{{ g.url }}">{{ g.url }}</a>{% else %}-{% endif %}
+                        {% if g.url %}<a href="{{ g.url|safe_href }}" target="_blank" rel="noopener" title="{{ g.url }}">{{ g.url }}</a>{% else %}-{% endif %}
                     </td>
                     <td data-label="마감일" class="dt">{{ ymd(g.due_dt) }}</td>
                     <td data-label="발표일" class="dt">{{ ymd(g.ann_dt) }}</td>

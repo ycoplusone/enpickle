@@ -68,7 +68,7 @@
                     <td data-label="No">{{ row.seq }}</td>
                     <td class="job-nm" data-label="작업명">{{ row.job_nm or '' }}</td>
                     <td class="url" data-label="URL">
-                        {% if row.url %}<a href="{{ row.url if '://' in row.url else 'https://' ~ row.url }}" target="_blank" rel="noopener" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
+                        {% if row.url %}<a href="{{ row.url|safe_href }}" target="_blank" rel="noopener" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
                     </td>
                     <td data-label="구분"><span class="flag-{{ row.flag }}">{{ row.flag or '-' }}</span></td>
                     <td data-label="우선순위">{{ row.sort if row.sort is not none else '-' }}</td>

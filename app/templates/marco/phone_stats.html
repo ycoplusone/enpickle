@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{# 번호별 작업 통계: marco_detail 처리 기록을 전화번호별로 집계 (기간 = 작업 등록일, 구분 = marco_info.flag) #}
+
+{% block content %}
+<style>
+    .container { max-width: 900px; }
+    .page-title { color: #8e44ad; }
+    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
+    .search-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+    .search-form .field { display: flex; flex-direction: column; gap: 4px; }
+    .search-form label { font-size: 12px; color: #888; }
+    .search-form input { width: 180px; font-family: monospace; }
+    .search-form select { width: 140px; }
+    .btn-search { background: #8e44ad; color: #fff; border: none; border-radius: 4px; padding: 7px 22px; font-weight: bold; cursor: pointer; }
+    .btn-search:hover { background: #732d91; }
+    .total { font-size: 13px; color: #555; margin-bottom: 8px; }
+    .stat-table { table-layout: fixed; font-size: 14px; }
+    .stat-table td.phone { font-family: monospace; }
+    .stat-table td.num { text-align: right; padding-right: 14px; }
+    .stat-table tr.sum-row td { background: #f5ecfa; font-weight: bold; }
+    .st-y { color: #27ae60; }
+    .st-n { color: #e74c3c; }
+    .no-data { padding: 40px; color: #999; }
+    /* 헤더 정렬 버튼 (오름차순 → 내림차순 → 원래 순서) */
+    .btn-sort { background: none; border: none; padding: 0; font: inherit; font-weight: bold; color: inherit; cursor: pointer; white-space: nowrap; }
+    .btn-sort:hover { color: #8e44ad; }
+    .btn-sort .sort-ico { font-size: 11px; color: #bbb; margin-left: 2px; }
+    .btn-sort.asc .sort-ico, .btn-sort.desc .sort-ico { color: #8e44ad; }
+    @media (max-width: 700px) {
+        .search-form .field, .search-form input, .search-form select, .btn-search { flex: 1 1 100%; width: 100%; }
+        .stat-table { table-layout: auto; }
+    }
+</style>
+
+<div class="container py-4">
+    <h2 class="page-title">📱 번호별 작업 통계</h2>
+    <p class="page-desc">처리 기록(marco_detail)을 전화번호별로 집계합니다. 기간은 <b>작업 등록일</b>(marco_info.created_at) 기준 앞자리 검색입니다. (202611 → 2026년 11월, 20261123 → 2026년 11월 23일)</p>
+
+    <form class="search-form" method="GET" action="{{ url_for('phone_stats_bp.phone_stats') }}">
+        <div class="field">
+            <label for="period">기간 (년월 / 년월일)</label>
+            <input type="text" id="period" name="period" value="{{ period }}" placeholder="ex) 202611 / 20261123" maxlength="10" inputmode="numeric">
+        </div>
+        <div class="field">
+            <label for="flag">구분</label>
+            <select id="flag" name="flag">
+                {% for f in flags %}
+                <option value="{{ f }}" {% if flag == f %}selected{% endif %}>{{ f }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn-search">조회</button>
+    </form>
+
+    <p class="total">번호 {{ '{:,}'.format(total.phone_cnt) }}개</p>
+
+    <div class="table-scroll">
+        <table class="table table-bordered stat-table table-cards">
+            <colgroup>
+                <col style="width: 70px;">   {# No #}
+                <col>                        {# 전화번호 #}
+                <col style="width: 18%;">    {# 작업 수 #}
+                <col style="width: 18%;">    {# 성공 #}
+                <col style="width: 18%;">    {# 이상 #}
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th><button type="button" class="btn-sort" data-key="phone" data-type="str">전화번호<span class="sort-ico">⇅</span></button></th>
+                    <th><button type="button" class="btn-sort" data-key="tot">작업 수<span class="sort-ico">⇅</span></button></th>
+                    <th><button type="button" class="btn-sort" data-key="succ">성공<span class="sort-ico">⇅</span></button></th>
+                    <th><button type="button" class="btn-sort" data-key="fail">이상<span class="sort-ico">⇅</span></button></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr class="stat-row" data-idx="{{ loop.index0 }}" data-phone="{{ r.phone_number or '' }}"
+                    data-tot="{{ r.tot_cnt }}" data-succ="{{ r.succ_cnt }}" data-fail="{{ r.fail_cnt }}">
+                    <td data-label="No" class="row-no">{{ loop.index }}</td>
+                    <td data-label="전화번호" class="phone">{{ r.phone_number or '-' }}</td>
+                    <td data-label="작업 수" class="num">{{ '{:,}'.format(r.tot_cnt) }}</td>
+                    <td data-label="성공" class="num st-y">{{ '{:,}'.format(r.succ_cnt) }}</td>
+                    <td data-label="이상" class="num st-n">{{ '{:,}'.format(r.fail_cnt) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="no-data">조회된 데이터가 없습니다.</td></tr>
+                {% endfor %}
+                {% if rows %}
+                <tr class="sum-row">
+                    <td data-label="No">합계</td>
+                    <td data-label="전화번호">{{ '{:,}'.format(total.phone_cnt) }}개 번호</td>
+                    <td data-label="작업 수" class="num">{{ '{:,}'.format(total.tot_cnt) }}</td>
+                    <td data-label="성공" class="num st-y">{{ '{:,}'.format(total.succ_cnt) }}</td>
+                    <td data-label="이상" class="num st-n">{{ '{:,}'.format(total.fail_cnt) }}</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+// 헤더 정렬: 클릭 → 오름차순 → 내림차순 → 원래 순서 (합계 줄은 항상 맨 아래, No 는 화면 순서대로 다시 매김)
+(function () {
+    const tbody = document.querySelector('.stat-table > tbody');
+    const btns = document.querySelectorAll('.stat-table .btn-sort');
+    if (!tbody) return;
+    const sumRow = tbody.querySelector('tr.sum-row');
+    btns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.key, isStr = btn.dataset.type === 'str';
+            const next = btn.classList.contains('asc') ? 'desc' : btn.classList.contains('desc') ? '' : 'asc';
+            btns.forEach((b) => { b.classList.remove('asc', 'desc'); b.querySelector('.sort-ico').textContent = '⇅'; });
+            if (next) { btn.classList.add(next); btn.querySelector('.sort-ico').textContent = next === 'asc' ? '▲' : '▼'; }
+
+            const rows = Array.from(tbody.querySelectorAll('tr.stat-row'));
+            rows.sort((a, b) => {
+                if (!next) return a.dataset.idx - b.dataset.idx;
+                const va = a.dataset[key], vb = b.dataset[key];
+                const c = isStr ? va.localeCompare(vb) : Number(va) - Number(vb);
+                return (next === 'asc' ? c : -c) || (a.dataset.idx - b.dataset.idx);
+            });
+            rows.forEach((row, i) => { row.querySelector('.row-no').textContent = i + 1; tbody.appendChild(row); });
+            if (sumRow) tbody.appendChild(sumRow);
+        });
+    });
+})();
+</script>
+{% endblock %}

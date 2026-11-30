@@ -12,8 +12,23 @@ db = SQLAlchemy()
 
 
 
+def safe_href(url) -> str:
+    """
+    템플릿 링크(href)용 url: http:// / https:// 로 시작하면 그대로, 그 외는 앞에 https:// 를 붙임
+    - javascript:, data: 등 다른 스킴이 링크로 실행되지 않게 함 (https://javascript:... 는 실행되지 않음)
+    - 사용: {{ row.url|safe_href }}
+    """
+    url = (url or '').strip()
+    if not url:
+        return ''
+    if url.lower().startswith(('http://', 'https://')):
+        return url
+    return 'https://' + url
+
+
 def create_app():
     app = Flask(__name__, instance_relative_config=True)
+    app.jinja_env.filters['safe_href'] = safe_href
     CORS(app, supports_credentials=True)
 
     # ---------------------------------------------------------------------------
@@ -23,7 +38,7 @@ def create_app():
     def check_device_auth():
         # 로그인 페이지나 정적 파일(CSS 등) 접근 시에는 체크 건너뛰기
         print(f"request.endpoint : {request.endpoint}")
-        if request.endpoint in ['loging_bp.login', 'static','textCatch.receive_message','textCatch.TextCatch','textCatch.textCatchApkVersion','textCatch.textCatchApkDownload','job_log_bp.job_log','survey_info_bp.survey_info_bare','job_log_bp.survey_marco','marco_phone_bp.marco_phone','marco_phone_bp.marco_phone_done','marco_qna_bp.marco_qna','marco_qna_bp.marco_qna_question','marco_notice_bp.marco_notice_latest','survey_test_bp.survey_test_list','survey_test_bp.survey_test_page1','survey_test_bp.survey_test_page2','survey_test_bp.survey_test_done']:
+        if request.endpoint in ['loging_bp.login', 'static','textCatch.receive_message','textCatch.TextCatch','textCatch.textCatchApkVersion','textCatch.textCatchApkDownload','job_log_bp.job_log','survey_info_bp.survey_info_bare','job_log_bp.survey_marco','marco_phone_bp.marco_phone','marco_phone_bp.marco_phone_done','marco_qna_bp.marco_qna','marco_qna_bp.marco_qna_question','marco_notice_bp.marco_notice_latest','job_log_bp.survey_marco_check','survey_test_bp.survey_test_list','survey_test_bp.survey_test_page1','survey_test_bp.survey_test_page2','survey_test_bp.survey_test_done']:
             return
 
         # 브라우저 쿠키에서 device_token 가져오기
@@ -123,6 +138,12 @@ def create_app():
 
     from .routes.marco_qna import marco_qna_bp
     app.register_blueprint(marco_qna_bp) # 피클 질문/답변 (marco_qna 전화번호 기준, 로그인 필요)
+
+    from .routes.phone_stats import phone_stats_bp
+    app.register_blueprint(phone_stats_bp) # 번호별 작업 통계 (marco_detail 전화번호별 집계, 로그인 필요)
+
+    from .routes.survey_find import survey_find_bp
+    app.register_blueprint(survey_find_bp) # 설문지 찾아보기 (/survey_marco/check 조회 화면, 로그인 필요)
 
     from .routes.survey_test import survey_test_bp
     app.register_blueprint(survey_test_bp) # 테스트용 설문 2종 (survey_test 저장, 로그인 불필요)

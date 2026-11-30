@@ -9,9 +9,11 @@ from app import db
 
 def _sanitize(value: str) -> str:
     """
-    job_nm / url 값의 정규화용.
-    SQL 주입 방어는 바인딩 파라미터가 담당하므로 보안 목적은 아니며,
-    기존에 저장된 marco_info.url 값과 동일한 형태로 맞춰 조회가 어긋나지 않게 하려고 유지한다.
+    job_nm 정규화 / 예전 url 저장 형태 계산용.
+    SQL 주입 방어는 바인딩 파라미터가 담당하므로 보안 목적은 아니다.
+    - job_nm : 기존과 같이 이 함수로 정리해서 저장
+    - url    : 원래 값 그대로 저장 (구글폼 ID 의 '-', '_' 가 지워져 링크가 깨지던 문제)
+               예전에 이 함수로 정리된 채 저장된 행도 찾을 수 있도록 조회 시에만 사용 (find_marco_row)
     """
     forbidden_chars = ["'", '"', "\\", ';', '%', '_', '`', '#', '-']
     for ch in forbidden_chars:
@@ -53,7 +55,8 @@ def marco_url_lock(url: str, timeout: int = 5):
       → '조회 후 없으면 등록' 사이에 다른 요청이 끼어들어 같은 url 이 두 번 들어가는 것을 막음
     - 잠금은 별도 연결로 잡고, 안에서 commit 까지 끝낸 뒤 해제
     """
-    name = 'marco_url:' + hashlib.md5((url or '').encode('utf-8')).hexdigest()   # 잠금 이름 최대 64자
+    # 원래 url 과 예전 정리 형태(_sanitize)가 같은 잠금을 쓰도록 정리 형태로 이름을 만듦
+    name = 'marco_url:' + hashlib.md5(_sanitize(url or '').encode('utf-8')).hexdigest()   # 잠금 이름 최대 64자
     conn = db.engine.connect()
     try:
         conn.execute(text("SELECT GET_LOCK(:name, :timeout)"), {'name': name, 'timeout': timeout})
@@ -65,11 +68,25 @@ def marco_url_lock(url: str, timeout: int = 5):
             conn.close()
 
 
-def find_marco_seq(url: str):
-    """url 이 같은 marco_info 행의 seq (예전 중복 행이 남아 있으면 가장 최근 것), 없으면 None"""
-    return db.session.execute(text("""
-        SELECT seq FROM marco_info WHERE url = :url ORDER BY seq DESC LIMIT 1
-    """), {'url': url}).scalar()
+def find_marco_row(url: str, exclude_url: str = None):
+    """
+    url 이 같은 marco_info 행 {seq, url} (예전 중복 행이 남아 있으면 가장 최근 것), 없으면 None
+    - 원래 url 또는 예전 정리 형태(_sanitize, '-' '_' 등이 지워진 값)로 저장된 행을 모두 찾음
+    - exclude_url : 이 url 로 저장된 행은 제외 (작업 수정 시 자기 자신 제외용)
+    """
+    sql = "SELECT seq, url FROM marco_info WHERE url IN (:url, :clean)"
+    params = {'url': url, 'clean': _sanitize(url or '')}
+    if exclude_url is not None:
+        sql += " AND url <> :exclude_url"
+        params['exclude_url'] = exclude_url
+    row = db.session.execute(text(sql + " ORDER BY seq DESC LIMIT 1"), params).mappings().first()
+    return dict(row) if row else None
+
+
+def find_marco_seq(url: str, exclude_url: str = None):
+    """find_marco_row 의 seq 만 반환, 없으면 None"""
+    row = find_marco_row(url, exclude_url)
+    return row['seq'] if row else None
 
 
 def macro_job_log(job_nm: str, url_path: str, flag: str, marco_flag: str = 'human', sort: int = 2, due_dt: str = None,
@@ -91,12 +108,17 @@ def macro_job_log(job_nm: str, url_path: str, flag: str, marco_flag: str = 'huma
     반환       : marco_info.seq (새로 등록했으면 새 seq, 이미 있는 url 이면 기존 seq)
     """
     job_nm = _sanitize(job_nm)
-    url_path = _sanitize(url_path)
+    url_path = (url_path or '').strip()   # url 은 원래 값 그대로 저장 (조회는 예전 정리 형태도 함께)
     extra = extra or {}
     extra_params = {k: extra.get(k) for k in ('ann_dt', 'prize_nm', 'prize_cnt', 'event_nm', 'etc', 'phone_number')}
 
     with marco_url_lock(url_path):
-        seq = find_marco_seq(url_path)
+        row = find_marco_row(url_path)
+        seq = row['seq'] if row else None
+        if row and row['url'] != url_path:
+            # 예전 정리 형태로 저장된 행이면 원래 url 로 바로잡음 (깨진 링크 복구)
+            db.session.execute(text("UPDATE marco_info SET url = :url WHERE seq = :seq"),
+                               {'url': url_path, 'seq': seq})
         if seq and (flag or '').upper() == 'Z':
             # 중복 url + flag Z → temp_marco_info 에 보관 (marco_info 는 변경 없음)
             db.session.execute(text("""
@@ -123,3 +145,43 @@ def macro_job_log(job_nm: str, url_path: str, flag: str, marco_flag: str = 'huma
             seq = res.lastrowid
         db.session.commit()
     return seq
+
+
+# /survey_marco/check 응답 항목 (marco_info 컬럼, /survey_marco 파라미터 이름과 동일)
+CHECK_COLS = ('job_nm', 'url', 'flag', 'due_dt', 'ann_dt', 'prize_nm', 'prize_cnt')
+
+
+def check_marco_job(job_nm: str = None, url: str = None, limit: int = 100):
+    """
+    url 등록 전 확인 (marco_info). 반환 (status, rows)
+      1) url 이 같은 행이 있으면            → 'same_data',    그 1행
+         (원래 url / 예전 정리 형태 모두 비교 = /survey_marco 가 같은 작업으로 보는 기준과 동일)
+      2) 없으면 제목 LIKE '%제목%' 인 행     → 'similar_data', n행 (최근 등록 순, 최대 limit 건)
+         (제목은 /survey_marco 저장 때와 같이 _sanitize 한 값으로 비교)
+      3) 둘 다 없으면                        → 'no_data',      []
+    job_nm, url 중 하나만 와도 됨
+    """
+    url = (url or '').strip()
+    job_nm = (job_nm or '').strip()
+    cols = ', '.join(CHECK_COLS)
+
+    if url:
+        row = find_marco_row(url)
+        if row:
+            data = db.session.execute(text(f"SELECT {cols} FROM marco_info WHERE seq = :seq"),
+                                      {'seq': row['seq']}).mappings().first()
+            return 'same_data', [dict(data)]
+
+    term = _sanitize(job_nm)   # 저장된 제목과 같은 형태 + LIKE 특수문자(%, _) 제거
+    if term:
+        rows = db.session.execute(text(f"""
+            SELECT {cols}
+            FROM marco_info
+            WHERE job_nm LIKE :term
+            ORDER BY seq DESC
+            LIMIT :limit
+        """), {'term': f'%{term}%', 'limit': limit}).mappings().all()
+        if rows:
+            return 'similar_data', [dict(r) for r in rows]
+
+    return 'no_data', []

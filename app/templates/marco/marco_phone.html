@@ -138,7 +138,7 @@
                         {% if ann|length == 8 %}{{ ann[2:4] }}.{{ ann[4:6] }}.{{ ann[6:8] }}{% else %}{{ ann or '-' }}{% endif %}
                     </td>
                     <td class="url" data-label="URL">
-                        {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noreferrer" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
+                        {% if row.url %}<a href="{{ row.url|safe_href }}" target="_blank" rel="noreferrer" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
                     </td>
                     <td class="etc cell-block" data-label="특이사항">{{ row.etc or '' }}</td>
                     <td data-label="등록일시" class="dt">{% if row.created_at %}{{ row.created_at.strftime('%y.%m.%d') }}<br>{{ row.created_at.strftime('%H:%M') }}{% else %}-{% endif %}</td>

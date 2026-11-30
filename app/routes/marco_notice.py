@@ -4,7 +4,17 @@ from app.logics.marco_notice import add_notice, get_notice_list, get_latest_noti
 
 marco_notice_bp = Blueprint('marco_notice_bp', __name__)
 
-NOTE_MAX_LEN = 5000
+# 공지 최대 글자 수. note 컬럼은 MEDIUMTEXT(약 16MB) 라 이모지(4바이트)로 꽉 채워도(80,000바이트) 저장 가능
+NOTE_MAX_LEN = 20000
+
+
+def _note_len(note: str) -> int:
+    """
+    화면(textarea maxlength)과 같은 기준의 글자 수: 줄바꿈은 1자
+    브라우저는 줄바꿈을 1자로 세지만 전송할 때 \\r\\n(2자)로 보내므로, 그대로 len() 하면 줄바꿈마다 1자씩 더 세어짐
+    (저장은 받은 그대로 → /marco_notice/latest 출력 형식 유지)
+    """
+    return len(note.replace('\r\n', '\n'))
 
 
 @marco_notice_bp.route('/marco_notice', methods=['GET', 'POST'])
@@ -17,7 +27,7 @@ def marco_notice():
         note = (request.form.get('note') or '').strip()
         if not note:
             flash('공지 내용을 입력해 주세요.', 'error')
-        elif len(note) > NOTE_MAX_LEN:
+        elif _note_len(note) > NOTE_MAX_LEN:
             flash(f'공지는 {NOTE_MAX_LEN:,}자 이하로 입력해 주세요.', 'error')
         elif add_notice(note):
             flash('공지를 등록했습니다.', 'info')

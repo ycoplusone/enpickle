@@ -178,7 +178,7 @@ def update_marco_job(org_job_nm: str, org_url: str, org_flag: str, job_nm: str, 
     반환 : 수정된 행 수, 바꾸려는 url 을 다른 작업이 이미 쓰고 있으면 -1 (url 중복 금지)
     """
     with marco_url_lock(url):
-        if url != org_url and find_marco_seq(url):
+        if url != org_url and find_marco_seq(url, exclude_url=org_url):   # 자기 자신(org_url) 은 제외
             return -1
         result = db.session.execute(text("""
             UPDATE marco_info

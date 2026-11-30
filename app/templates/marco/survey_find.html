@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{# 설문지 찾아보기: /survey_marco/check API 로 url 등록 전 같은/비슷한 작업 조회 #}
+
+{% block content %}
+<style>
+    .container { max-width: 1400px; }
+    .page-title { color: #8e44ad; }
+    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
+    .find-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px 15px; margin-bottom: 16px;
+                 background: #fafafa; border: 1px solid #eee; border-radius: 6px; }
+    .find-form .field { display: flex; flex-direction: column; gap: 4px; }
+    .find-form label { font-size: 12px; color: #888; }
+    .find-form .f-title input { width: 260px; }
+    .find-form .f-url { flex: 1 1 360px; }
+    .find-form .f-url input { width: 100%; font-family: monospace; }
+    .btn-search { padding: 8px 22px; border: none; border-radius: 4px; background: #8e44ad; color: #fff; font-weight: bold; cursor: pointer; }
+    .btn-search:hover { background: #732d91; }
+    .btn-search:disabled { background: #bbb; cursor: default; }
+    .result-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 14px; }
+    .badge-st { padding: 3px 10px; border-radius: 12px; font-weight: bold; font-size: 13px; }
+    .badge-st.same_data { background: #fdecea; color: #c0392b; }
+    .badge-st.similar_data { background: #fff3cd; color: #9a6b00; }
+    .badge-st.no_data { background: #e8f6ee; color: #1e8449; }
+    .badge-st.error { background: #eee; color: #555; }
+    .flag-pickle { color: #d35400; font-weight: bold; }
+    .flag-human { color: #27ae60; font-weight: bold; }
+    .flag-endream { color: #2980b9; font-weight: bold; }
+    .flag-none { color: #999; }
+    .find-table { table-layout: fixed; font-size: 14px; }
+    .find-table td.left { text-align: left; white-space: pre-line; }
+    .find-table td.url a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .find-table .dt { font-size: 13px; color: #555; }
+    .no-data { padding: 30px; color: #999; text-align: center; }
+    .raw-json { margin-top: 12px; font-size: 12px; }
+    .raw-json pre { background: #f7f7f7; padding: 10px; border-radius: 4px; max-height: 300px; overflow: auto; }
+    @media (max-width: 700px) {
+        .find-form .field, .find-form .f-title input, .btn-search { flex: 1 1 100%; width: 100%; }
+        .find-table { table-layout: auto; }
+    }
+</style>
+
+<div class="container py-4">
+    <h2 class="page-title">🔍 설문지 찾아보기</h2>
+    <p class="page-desc">
+        url 등록 전에 이미 등록된 작업이 있는지 확인합니다. (<code>/survey_marco/check</code> API 사용, 제목·url 중 하나만 입력해도 됩니다)<br>
+        같은 url 이 있으면 <b>same_data</b>(1건), url 은 없고 제목이 비슷하면 <b>similar_data</b>(n건), 둘 다 없으면 <b>no_data</b> 입니다.
+    </p>
+
+    <form class="find-form" id="find-form">
+        <div class="field f-title">
+            <label for="job_nm">제목</label>
+            <input type="text" id="job_nm" name="job_nm" placeholder="ex) 설문A" autofocus>
+        </div>
+        <div class="field f-url">
+            <label for="url">URL</label>
+            <input type="text" id="url" name="url" placeholder="https://docs.google.com/forms/...">
+        </div>
+        <button type="submit" class="btn-search" id="btn-search">조회</button>
+    </form>
+
+    <div id="result" hidden>
+        <div class="result-head">
+            <span class="badge-st" id="res-status"></span>
+            <span id="res-count"></span>
+        </div>
+        <div class="table-scroll">
+            <table class="table table-bordered find-table">
+                <colgroup>
+                    <col style="width: 50px;">
+                    <col style="width: 80px;">
+                    <col style="width: 28%;">
+                    <col>
+                    <col style="width: 90px;">
+                    <col style="width: 90px;">
+                    <col style="width: 160px;">
+                    <col style="width: 80px;">
+                </colgroup>
+                <thead>
+                    <tr><th>No</th><th>구분</th><th>제목</th><th>URL</th><th>마감일</th><th>발표일</th><th>상품명</th><th>상품수</th></tr>
+                </thead>
+                <tbody id="res-body"></tbody>
+            </table>
+        </div>
+        <details class="raw-json"><summary>API 응답 원문 (JSON)</summary><pre id="res-json"></pre></details>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+(function () {
+    const form = document.getElementById('find-form');
+    const btn = document.getElementById('btn-search');
+    const $ = (id) => document.getElementById(id);
+    const LABEL = { same_data: '같은 url 있음', similar_data: '비슷한 제목 있음', no_data: '등록된 작업 없음' };
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const ymd = (v) => (v && String(v).length >= 8) ? `${String(v).slice(2, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}` : '-';
+    // 링크는 http(s) 로 시작하면 그대로, 아니면 https:// 를 붙임 (javascript: 등 실행 방지, safe_href 필터와 동일)
+    const href = (u) => { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : 'https://' + u; };
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const job_nm = $('job_nm').value.trim(), url = $('url').value.trim();
+        if (!job_nm && !url) { alert('제목 또는 URL 을 입력해 주세요.'); return; }
+
+        btn.disabled = true;
+        try {
+            const res = await fetch('{{ url_for("job_log_bp.survey_marco_check") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ job_nm, url }),
+            });
+            const body = await res.json();
+            render(body, res.ok);
+        } catch (err) {
+            render({ error: String(err) }, false);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    function render(body, ok) {
+        $('result').hidden = false;
+        $('res-json').textContent = JSON.stringify(body, null, 2);
+        const st = ok ? body.status : 'error';
+        $('res-status').className = 'badge-st ' + st;
+        $('res-status').textContent = ok ? body.status : '오류';
+        $('res-count').textContent = ok ? `${LABEL[st] || ''} · ${body.count}건` : (body.error || '');
+
+        const rows = (ok && body.data) || [];
+        $('res-body').innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td><span class="flag-${esc(r.flag)}">${esc(r.flag || '-')}</span></td>
+                <td class="left">${esc(r.job_nm)}</td>
+                <td class="url">${r.url ? `<a href="${esc(href(r.url))}" target="_blank" rel="noopener" title="${esc(r.url)}">${esc(r.url)}</a>` : '-'}</td>
+                <td class="dt">${ymd(r.due_dt)}</td>
+                <td class="dt">${ymd(r.ann_dt)}</td>
+                <td class="left">${esc(r.prize_nm || '-')}</td>
+                <td>${esc(r.prize_cnt || '-')}</td>
+            </tr>`).join('')
+            : `<tr><td colspan="8" class="no-data">${ok ? '등록된 작업이 없습니다. 새로 등록해도 됩니다.' : '조회 중 오류가 발생했습니다.'}</td></tr>`;
+    }
+})();
+</script>
+{% endblock %}
