@@ -3,7 +3,7 @@
 
 {% block content %}
 <style>
-    .container { max-width: 1400px; }
+    .container { max-width: 1600px; }
     .page-title { color: #8e44ad; }
     .qna-link { font-size: 14px; font-weight: normal; margin-left: 10px; }
     .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
@@ -22,19 +22,53 @@
 
     .qna-table { table-layout: fixed; font-size: 14px; }
     .qna-table td.text { text-align: left; white-space: pre-wrap; word-break: break-all; }
-    .qna-table td.url { text-align: left; }
-    .qna-table td.url a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qna-table .dt { font-size: 13px; color: #555; }
-    .qna-table .phone { font-family: monospace; }
-    .qna-table .phone a { color: inherit; }
+    .qna-table td.phone-url { text-align: left; }
+    .qna-table td.phone-url a { display: block; color: inherit; }
+    .qna-table td.phone-url .phone { font-family: monospace; }
+    .qna-table td.phone-url .url { margin-top: 4px; font-size: 12px; color: #2980b9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* 질문 : 처음 5줄만, 펼치기/접기 */
+    .q-cell { text-align: left; }
+    .q-text { white-space: pre-wrap; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+    .q-text.open { display: block; -webkit-line-clamp: unset; }
+    .q-toggle { margin-top: 4px; padding: 0; border: none; background: none; color: #8e44ad; font-size: 12px; cursor: pointer; }
+
     .answer-form { display: flex; flex-direction: column; gap: 4px; }
     .answer-form textarea { width: 100%; box-sizing: border-box; min-height: 60px; font-size: 13px; padding: 4px 6px; resize: vertical; }
     .answer-form button { align-self: flex-end; }
+
+    /* 파일 칸 : 썸네일 + 개별 업로드/삭제 */
+    .file-cell { text-align: left; font-size: 12px; }
+    .file-form { display: flex; flex-direction: column; gap: 4px; }
+    .file-cell .thumb { display: block; color: #8e44ad; text-decoration: none; }
+    .file-cell .thumb img { display: block; max-width: 100%; max-height: 90px; object-fit: contain; border: 1px solid #eee; border-radius: 3px; background: #fafafa; }
+    .file-cell input[type=file] { width: 100%; font-size: 11px; }
+    .file-btns { display: flex; gap: 4px; }
+    .btn-sm { padding: 3px 8px; border: none; border-radius: 3px; background: #8e44ad; color: #fff; font-size: 12px; cursor: pointer; }
+    .btn-sm:hover { background: #732d91; }
+    .btn-sm.btn-del { background: #e74c3c; }
+    .btn-sm.btn-del:hover { background: #c0392b; }
     .tag-wait { display: inline-block; margin-bottom: 4px; padding: 1px 6px; border-radius: 3px; background: #fdecea; color: #e74c3c; font-size: 12px; font-weight: bold; }
     .no-data { padding: 40px; color: #999; }
+
+    .bulk-box { margin-bottom: 20px; padding: 12px 15px; background: #faf5fc; border: 1px solid #e8daef; border-radius: 6px; }
+    .bulk-box summary { cursor: pointer; font-weight: bold; color: #8e44ad; }
+    .bulk-box .bulk-desc { font-size: 12px; color: #888; margin: 8px 0; }
+    .bulk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .bulk-grid .field { display: flex; flex-direction: column; gap: 4px; }
+    .bulk-grid label { font-size: 12px; color: #888; }
+    .bulk-grid textarea { width: 100%; box-sizing: border-box; min-height: 90px; padding: 6px 8px; font-size: 14px; resize: vertical; }
+    .bulk-grid .bulk-files { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .bulk-grid .f-file { min-width: 0; }
+    .bulk-grid .f-file input { font-size: 13px; max-width: 100%; }
+    .bulk-grid .f-file .info { font-size: 12px; color: #555; }
+    .bulk-grid .f-file .info.warn { color: #e67e22; }
+    .bulk-actions { margin-top: 10px; text-align: right; }
+    @media (max-width: 700px) { .bulk-grid, .bulk-grid .bulk-files { grid-template-columns: 1fr; } }
     @media (max-width: 700px) {
         .qna-table { table-layout: auto; }
-        .qna-table td.url a { white-space: normal; }
+        .qna-table td.phone-url .url { white-space: normal; word-break: break-all; }
     }
 </style>
 
@@ -42,13 +76,47 @@
     <h2 class="page-title">🛠️ 질문/답변 관리
         <a class="qna-link" href="{{ url_for('marco_qna_bp.marco_qna') }}" target="_blank" rel="noopener" title="피클 질문 화면 (새 탭, 로그인 불필요)">( 질문 화면 )</a>
     </h2>
-    <p class="page-desc">전체 질문을 최신 순으로 보고, 답변 대기 중인 질문에 답변을 등록합니다. (답변은 등록 후 수정 불가)</p>
+    <p class="page-desc">전체 질문을 최신 순으로 보고, 각 행에서 답변을 등록·수정하고, 파일1~3 은 칸마다 업로드(교체)·삭제할 수 있습니다.</p>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, msg in messages %}
         <div class="message-box {{ 'is-error' if category == 'error' else '' }}">{{ msg }}</div>
       {% endfor %}
     {% endwith %}
+
+    {# ---------- 관리자 질문 일괄 배포 ---------- #}
+    <details class="bulk-box">
+        <summary>📢 관리자 질문 배포 (수신 번호 {{ '{:,}'.format(receiver_count) }}개)</summary>
+        <p class="bulk-desc">
+            수신 번호(received_phone_list) 전체에 질문 + 답변을 한 번에 등록합니다.<br>
+            파일1~3 은 폴더를 선택하면 파일명 순서대로 번호 순서에 1개씩 지정합니다.
+            파일이 번호보다 많으면 번호 수만큼만 첨부하고, 적으면 나머지 번호는 첨부 없이 저장합니다.
+        </p>
+        <form id="bulk-form" method="POST" action="{{ url_for('marco_qna_bp.marco_qna_bulk') }}" enctype="multipart/form-data">
+            <div class="bulk-grid">
+                <div class="field">
+                    <label for="bulk-question">질문</label>
+                    <textarea id="bulk-question" name="question" maxlength="{{ text_max_len }}" required></textarea>
+                </div>
+                <div class="field">
+                    <label for="bulk-answer">답변</label>
+                    <textarea id="bulk-answer" name="answer" maxlength="{{ text_max_len }}" required></textarea>
+                </div>
+                <div class="bulk-files">
+                    {% for slot in [1, 2, 3] %}
+                    <div class="field f-file">
+                        <label for="bulk-file{{ slot }}">파일{{ slot }} (폴더 선택)</label>
+                        <input type="file" id="bulk-file{{ slot }}" name="file{{ slot }}" webkitdirectory directory multiple data-slot="{{ slot }}">
+                        <span class="info" id="bulk-info{{ slot }}">선택 안 함</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="bulk-actions">
+                <button type="submit" class="btn-main" {% if not receiver_count %}disabled{% endif %}>일괄 배포</button>
+            </div>
+        </form>
+    </details>
 
     <p class="total">
         전체 {{ '{:,}'.format(total) }}건
@@ -60,51 +128,125 @@
         <table class="qna-table table-cards">
             <colgroup>
                 <col style="width: 60px;">   {# No #}
-                <col style="width: 120px;">  {# 전화번호 #}
-                <col style="width: 16%;">    {# url #}
-                <col>                        {# 질문 #}
-                <col style="width: 32%;">    {# 답변 #}
+                <col style="width: 160px;">  {# 전화번호 + url #}
+                <col style="width: 30%;">    {# 질문 #}
+                <col>                        {# 답변 #}
+                <col style="width: 130px;">  {# 파일1 #}
+                <col style="width: 130px;">  {# 파일2 #}
+                <col style="width: 130px;">  {# 파일3 #}
                 <col style="width: 90px;">   {# 등록일시 #}
             </colgroup>
             <thead>
                 <tr>
                     <th>No</th>
-                    <th>전화번호</th>
-                    <th>url</th>
+                    <th>전화번호 / url</th>
                     <th>질문</th>
                     <th>답변</th>
+                    <th>파일1</th>
+                    <th>파일2</th>
+                    <th>파일3</th>
                     <th>등록일시</th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in rows %}
-                <tr>
+                {% set answered = row.a_ask and row.a_ask.strip() %}
+                <tr id="qna-{{ row.seq }}">
                     <td data-label="No">{{ row.seq }}</td>
-                    <td class="phone" data-label="전화번호"><a href="{{ url_for('marco_qna_bp.marco_qna', phone=row.phone_number) }}" target="_blank" rel="noopener" title="이 번호의 질문 화면 (새 탭)">{{ row.phone_number }}</a></td>
-                    <td class="url" data-label="url">
-                        {% if row.url %}<a href="{{ row.url|safe_href }}" target="_blank" rel="noopener" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
+                    <td class="phone-url" data-label="전화번호 / url">
+                        <a class="phone" href="{{ url_for('marco_qna_bp.marco_qna', phone=row.phone_number) }}" target="_blank" rel="noopener" title="이 번호의 질문 화면 (새 탭)">{{ row.phone_number }}</a>
+                        {% if row.url %}<a class="url" href="{{ row.url|safe_href }}" target="_blank" rel="noopener" title="{{ row.url }}">{{ row.url }}</a>{% endif %}
                     </td>
-                    <td class="text" data-label="질문">{{ row.p_qution }}</td>
-                    {% if row.a_ask and row.a_ask.strip() %}
-                    <td class="text" data-label="답변">{{ row.a_ask }}</td>
-                    {% else %}
+                    <td class="q-cell" data-label="질문">
+                        <div class="q-text">{{ row.p_qution }}</div>
+                        <button type="button" class="q-toggle" hidden>펼치기 ▼</button>
+                    </td>
                     <td data-label="답변">
                         <form class="answer-form" method="POST" action="{{ url_for('marco_qna_bp.marco_qna_answer') }}"
-                              onsubmit="return confirm('{{ row.seq }}번 질문에 답변을 등록할까요? 등록 후 수정할 수 없습니다.');">
-                            <span class="tag-wait">답변 대기</span>
+                              onsubmit="return confirm('{{ row.seq }}번 질문의 답변을 {{ '수정' if answered else '등록' }}할까요?');">
+                            {% if not answered %}<span class="tag-wait">답변 대기</span>{% endif %}
                             <input type="hidden" name="seq" value="{{ row.seq }}">
-                            <textarea name="answer" maxlength="{{ text_max_len }}" placeholder="답변 입력" required></textarea>
-                            <button type="submit" class="btn-main">답변 등록</button>
+                            <textarea name="answer" maxlength="{{ text_max_len }}" placeholder="답변 입력 (비우면 답변 대기)">{{ row.a_ask or '' }}</textarea>
+                            <button type="submit" class="btn-main">{{ '수정' if answered else '답변 등록' }}</button>
                         </form>
                     </td>
-                    {% endif %}
+                    {% for slot in [1, 2, 3] %}
+                    {% set fname = row['file_name_' ~ slot] %}
+                    <td class="file-cell" data-label="파일{{ slot }}">
+                        <form class="file-form" method="POST" enctype="multipart/form-data" action="{{ url_for('marco_qna_bp.marco_qna_file_upload') }}">
+                            <input type="hidden" name="seq" value="{{ row.seq }}">
+                            <input type="hidden" name="slot" value="{{ slot }}">
+                            {% include 'marco/_qna_thumb.html' %}
+                            <input type="file" name="file" required title="{{ '교체할 파일' if fname else '첨부할 파일' }}">
+                            <div class="file-btns">
+                                <button type="submit" name="action" value="upload" class="btn-sm">{{ '교체' if fname else '업로드' }}</button>
+                                {% if fname %}
+                                <button type="submit" name="action" value="delete" class="btn-sm btn-del" formnovalidate
+                                        onclick="return confirm('{{ row.seq }}번 파일{{ slot }}을 삭제할까요?');">삭제</button>
+                                {% endif %}
+                            </div>
+                        </form>
+                    </td>
+                    {% endfor %}
                     <td data-label="등록일시" class="dt">{% if row.created_at %}{{ row.created_at.strftime('%y.%m.%d') }}<br>{{ row.created_at.strftime('%H:%M:%S') }}{% else %}-{% endif %}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" class="no-data">등록된 질문이 없습니다.</td></tr>
+                <tr><td colspan="8" class="no-data">등록된 질문이 없습니다.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+<script>
+// 질문 5줄 접기/펼치기 : 5줄을 넘는 질문에만 버튼 표시
+document.querySelectorAll('.q-cell').forEach(cell => {
+    const box = cell.querySelector('.q-text');
+    const btn = cell.querySelector('.q-toggle');
+    if (box.scrollHeight <= box.clientHeight + 1) return;
+    btn.hidden = false;
+    btn.addEventListener('click', () => {
+        const open = box.classList.toggle('open');
+        btn.textContent = open ? '접기 ▲' : '펼치기 ▼';
+    });
+});
+
+(function () {
+    const RECEIVERS = {{ receiver_count|int }};
+    const IGNORE = ['.ds_store', 'thumbs.db', 'desktop.ini'];
+    const collator = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' });
+    const relPath = f => f.webkitRelativePath || f.name;
+
+    // 폴더 선택 시 : 숨김/시스템 파일 제외 → 파일명 순 정렬 → 번호 수만큼만 남겨 전송
+    document.querySelectorAll('#bulk-form input[type=file]').forEach(input => {
+        input.addEventListener('change', () => {
+            const info = document.getElementById('bulk-info' + input.dataset.slot);
+            const files = Array.from(input.files)
+                .filter(f => !f.name.startsWith('.') && !IGNORE.includes(f.name.toLowerCase()))
+                .sort((a, b) => collator.compare(relPath(a), relPath(b)));
+            const used = files.slice(0, RECEIVERS);
+            const dt = new DataTransfer();
+            used.forEach(f => dt.items.add(f));
+            input.files = dt.files;
+
+            info.classList.remove('warn');
+            if (!files.length) { info.textContent = '선택 안 함 (파일 없음)'; return; }
+            let msg = `${files.length.toLocaleString()}개 파일 → ${used.length.toLocaleString()}개 번호에 첨부`;
+            if (files.length > RECEIVERS) msg += ` (초과 ${(files.length - RECEIVERS).toLocaleString()}개 제외)`;
+            if (files.length < RECEIVERS) { msg += ` (나머지 ${(RECEIVERS - files.length).toLocaleString()}개 번호는 첨부 없음)`; info.classList.add('warn'); }
+            msg += ` · 첫 파일 : ${used[0].name}`;
+            info.textContent = msg;
+        });
+    });
+
+    document.getElementById('bulk-form').addEventListener('submit', e => {
+        const counts = [1, 2, 3].map(s => document.getElementById('bulk-file' + s).files.length);
+        if (!confirm(`수신 번호 ${RECEIVERS.toLocaleString()}개에 질문/답변을 배포할까요?\n`
+                   + `(파일1 ${counts[0]}건 · 파일2 ${counts[1]}건 · 파일3 ${counts[2]}건 첨부)`)) {
+            e.preventDefault();
+            return;
+        }
+        e.target.querySelector('button[type=submit]').disabled = true;
+    });
+})();
+</script>
 {% endblock %}

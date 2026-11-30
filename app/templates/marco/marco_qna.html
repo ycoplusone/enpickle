@@ -53,6 +53,9 @@
         .qna-table { table-layout: auto; }
         .qna-table td.url a { white-space: normal; }
     }
+    .file-cell { font-size: 12px; }
+    .file-cell .thumb { display: inline-block; color: #8e44ad; text-decoration: none; }
+    .file-cell .thumb img { display: block; max-width: 100%; max-height: 90px; object-fit: contain; border: 1px solid #eee; border-radius: 3px; background: #fafafa; }
 </style>
 
 <div class="container py-4">
@@ -106,7 +109,10 @@
                 <col style="width: 120px;">  {# 전화번호 #}
                 <col style="width: 16%;">    {# url #}
                 <col>                        {# 질문 #}
-                <col style="width: 32%;">    {# 답변 #}
+                <col style="width: 24%;">    {# 답변 #}
+                <col style="width: 110px;">  {# 파일1 #}
+                <col style="width: 110px;">  {# 파일2 #}
+                <col style="width: 110px;">  {# 파일3 #}
                 <col style="width: 90px;">   {# 등록일시 #}
             </colgroup>
             <thead>
@@ -116,6 +122,9 @@
                     <th>url</th>
                     <th>질문</th>
                     <th>답변</th>
+                    <th>파일1</th>
+                    <th>파일2</th>
+                    <th>파일3</th>
                     <th>등록일시</th>
                 </tr>
             </thead>
@@ -133,10 +142,14 @@
                     {% else %}
                     <td data-label="답변"><span class="tag-wait">답변 대기</span></td>
                     {% endif %}
+                    {% for slot in [1, 2, 3] %}
+                    {% set fname = row['file_name_' ~ slot] %}
+                    <td class="file-cell" data-label="파일{{ slot }}">{% if fname %}{% include 'marco/_qna_thumb.html' %}{% else %}-{% endif %}</td>
+                    {% endfor %}
                     <td data-label="등록일시" class="dt">{% if row.created_at %}{{ row.created_at.strftime('%y.%m.%d') }}<br>{{ row.created_at.strftime('%H:%M:%S') }}{% else %}-{% endif %}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" class="no-data">등록된 질문이 없습니다.</td></tr>
+                <tr><td colspan="9" class="no-data">등록된 질문이 없습니다.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
