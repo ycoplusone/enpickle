@@ -20,6 +20,8 @@ def marco_phone():
     return render_template(
         'marco/marco_phone.html',
         phone=phone, rows=rows, total=total, searched=bool(phone),
+        page_title='📞 전화번호별 작업 조회', marco_flag='pickle',
+        list_endpoint='marco_phone_bp.marco_phone', done_endpoint='marco_phone_bp.marco_phone_done',
         today=datetime.now().strftime('%Y%m%d'),   # 마감일 지남/오늘 표시용
     )
 
