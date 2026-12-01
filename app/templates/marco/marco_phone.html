@@ -1,5 +1,5 @@
 {% extends "base_bare.html" %}
-{# 독립 화면: 상단 메뉴 없음, 메뉴에도 등록하지 않음 (/marco_phone 직접 접속) #}
+{# 독립 화면: 상단 메뉴 없음 (/marco_phone = pickle, /marco_info_human = human 공용 템플릿) #}
 
 {% block content %}
 <style>
@@ -20,6 +20,7 @@
     .search-form .field { display: flex; flex-direction: column; gap: 4px; }
     .search-form label { font-size: 12px; color: #888; }
     .search-form .f-phone input { width: 200px; font-family: monospace; }
+    .search-form .f-phone input[readonly] { background: #eee; color: #555; cursor: not-allowed; }
     .btn-search {
         padding: 10px 18px;
         border: none;
@@ -62,13 +63,18 @@
 </style>
 
 <div class="container py-4">
-    <h2 class="page-title">📞 전화번호별 작업 조회</h2>
-    <p class="page-desc">pickle 매크로 작업(flag = pickle) 중 입력한 전화번호가 아직 하지 않은 작업 목록입니다.</p>
+    <h2 class="page-title">{{ page_title }}</h2>
+    <p class="page-desc">{{ marco_flag }} 매크로 작업(flag = {{ marco_flag }}) 중 입력한 전화번호가 아직 하지 않은 작업 목록입니다.</p>
 
-    <form class="search-form" method="GET" action="{{ url_for('marco_phone_bp.marco_phone') }}">
+    <form class="search-form" method="GET" action="{{ url_for(list_endpoint) }}">
         <div class="field f-phone">
-            <label for="phone">전화번호 (필수)</label>
+            <label for="phone">전화번호 {{ '(고정)' if phone_fixed else '(필수)' }}</label>
+            {% if phone_fixed %}
+            {# 번호 고정 화면 (/marco_info_human): 입력 못 하게 읽기 전용 #}
+            <input type="text" id="phone" name="phone" value="{{ phone }}" readonly title="고정된 전화번호입니다">
+            {% else %}
             <input type="text" id="phone" name="phone" value="{{ phone }}" placeholder="01012345678" inputmode="tel" required autofocus>
+            {% endif %}
         </div>
         <button type="submit" class="btn-search">조회</button>
     </form>
@@ -153,7 +159,7 @@
                         <input type="text" name="etc" class="done-etc" form="done-{{ row.seq }}" maxlength="256" placeholder="비고">
                     </td>
                     <td data-label="처리">
-                        <form id="done-{{ row.seq }}" method="POST" action="{{ url_for('marco_phone_bp.marco_phone_done') }}"
+                        <form id="done-{{ row.seq }}" method="POST" action="{{ url_for(done_endpoint) }}"
                               onsubmit="return confirm('{{ row.seq }}번 작업을 처리완료할까요?');">
                             <input type="hidden" name="seq" value="{{ row.seq }}">
                             <input type="hidden" name="phone" value="{{ phone }}">

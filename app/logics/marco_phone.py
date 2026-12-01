@@ -5,9 +5,9 @@ from sqlalchemy import text
 from app import db
 
 
-def get_marco_by_phone(phone: str, limit: int = 200):
+def get_marco_by_phone(phone: str, limit: int = 200, flag: str = 'pickle'):
     """
-    pickle 매크로 작업(marco_info.flag = 'pickle') 중 이 전화번호가 아직 하지 않은 작업 목록
+    매크로 작업(marco_info.flag = flag, 기본 'pickle' / /marco_info_human 은 'human') 중 이 전화번호가 아직 하지 않은 작업 목록
       - 이미 한 작업 = marco_detail 에 (mi_seq, phone_number) 가 있는 작업 → 제외
         (단, 처리구분이 'a' 재수행으로 바뀐 기록은 다시 표시)
       - 마감일(due_dt)이 지난 작업 → 제외 (마감일 없는 작업은 표시)
@@ -20,7 +20,7 @@ def get_marco_by_phone(phone: str, limit: int = 200):
 
     base = """
         FROM marco_info a
-        WHERE a.flag = 'pickle'
+        WHERE a.flag = :flag
           AND a.seq NOT IN (
                 SELECT mi_seq
                 FROM marco_detail
@@ -30,7 +30,7 @@ def get_marco_by_phone(phone: str, limit: int = 200):
           -- 마감일 지난 건 제외 (마감일 NULL/공백은 표시, 오늘 마감은 표시)
           AND (a.due_dt IS NULL OR TRIM(a.due_dt) = '' OR LEFT(a.due_dt, 8) >= :today)
     """
-    params = {'phone': digits, 'today': datetime.now().strftime('%Y%m%d')}
+    params = {'phone': digits, 'flag': flag, 'today': datetime.now().strftime('%Y%m%d')}
 
     total = db.session.execute(text("SELECT COUNT(*) " + base), params).scalar() or 0
 
@@ -59,11 +59,11 @@ def get_marco_by_phone(phone: str, limit: int = 200):
     return rows, total
 
 
-def set_marco_done(seq: int, phone: str, status: str = 'y', etc: str = None) -> bool:
+def set_marco_done(seq: int, phone: str, status: str = 'y', etc: str = None, flag: str = 'pickle') -> bool:
     """
     처리완료: marco_detail 에 (mi_seq, phone_number, status, etc) 기록 → 이후 이 번호 목록에서 제외
     - status : 'y' 완료, 'n' 미완료(이상건)  /  etc : 비고 (최대 256자)
-    - flag = 'pickle' 인 작업만 허용
+    - marco_info.flag = flag 인 작업만 허용 (기본 'pickle' / /marco_info_human 은 'human')
     - 이미 기록된 건은 다시 넣지 않음 (버튼 연타/새로고침 대비)
     - 재수행(a) 으로 바뀐 기록이 있으면 새로 넣지 않고 그 기록을 새 결과(status, etc, 처리일시)로 갱신
     반환 : 새로 기록했으면 True
@@ -79,8 +79,8 @@ def set_marco_done(seq: int, phone: str, status: str = 'y', etc: str = None) -> 
         WHERE d.mi_seq = :seq
           AND d.phone_number = :phone
           AND d.status = 'a'
-          AND a.flag = 'pickle'
-    """), {'seq': seq, 'phone': digits, 'status': status, 'etc': etc})
+          AND a.flag = :flag
+    """), {'seq': seq, 'phone': digits, 'status': status, 'etc': etc, 'flag': flag})
     if redo.rowcount > 0:
         db.session.commit()
         return True
@@ -90,13 +90,13 @@ def set_marco_done(seq: int, phone: str, status: str = 'y', etc: str = None) -> 
         SELECT a.seq, :phone, NOW(), :status, :etc
         FROM marco_info a
         WHERE a.seq = :seq
-          AND a.flag = 'pickle'
+          AND a.flag = :flag
           AND NOT EXISTS (
                 SELECT 1
                 FROM marco_detail d
                 WHERE d.mi_seq = a.seq
                   AND d.phone_number = :phone
           )
-    """), {'seq': seq, 'phone': digits, 'status': status, 'etc': etc})
+    """), {'seq': seq, 'phone': digits, 'status': status, 'etc': etc, 'flag': flag})
     db.session.commit()
     return result.rowcount > 0
