@@ -16,7 +16,8 @@
     .detail-table { table-layout: fixed; font-size: 14px; }
     .detail-table td.job-nm { text-align: left; white-space: pre-line; }
     .detail-table td.url { text-align: left; }
-    .detail-table td.url a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* URL 은 줄이지 않고 전체 표시: 칸 너비를 넘으면 칸 안에서 줄바꿈 (띄어쓰기 없는 주소도 끊어서) */
+    .detail-table td.url a { display: block; white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
     .detail-table td.left { text-align: left; }
     .detail-table td.etc { text-align: left; font-size: 13px; color: #555; }
     .detail-table .dt { font-size: 13px; color: #555; }

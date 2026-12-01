@@ -24,7 +24,7 @@ def marco_info_human():
 
     return render_template(
         'marco/marco_phone.html', layout='base.html',
-        phone=phone, phone_fixed=True, rows=rows, total=total, searched=True,
+        phone=phone, phone_fixed=True, url_full=True,   # url_full: URL 전체 표시 (줄이지 않음) rows=rows, total=total, searched=True,
         page_title='🙋 전화번호별 작업 조회 (human)', marco_flag=MARCO_FLAG,
         list_endpoint='marco_info_human_bp.marco_info_human',
         done_endpoint='marco_info_human_bp.marco_info_human_done',
