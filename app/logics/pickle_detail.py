@@ -77,47 +77,29 @@ def get_pickle_detail(base_mm: str, flag: str = '', limit: int = 2000):
 def get_pickle_chart(base_mm: str, flag: str = ''):
     """
     작업상세 막대 그래프 데이터 (toastui columnChart 형식)
-    조회 조건은 get_pickle_detail 과 동일 (marco_detail.created_at 년월 LIKE '입력값%')
-    x축 : 항상 일별(MM/DD) — 년도(YYYY) 조회여도 일 단위
-    series : 등록 수(처리 기록 전체), 성공 수(status='y'), 이상 수(status='n')
-    flag   : 있으면 등록 수·성공/이상 수 모두 그 구분(marco_info.flag) 작업만,
-             없으면(전체) 기존과 같이 등록 수는 pickle, 성공/이상 수는 전체 처리 기록
+    조회 조건 : marco_info.created_at 의 년월일(YYYYMMDD) LIKE '입력값%'  (2026 / 202611 / 20261130)
+               marco_info.flag = flag (없으면/전체면 'pickle')
+    x축 : 작업 등록일(marco_info.created_at) 일별(MM/DD)
+    series : 등록 수(처리 기록이 있는 작업 수, DISTINCT b.seq), 성공 수(status='y'), 이상 수(status='n')
     """
-    reg_flag = flag or 'pickle'
-    detail_cond = ''
-    if flag:
-        detail_cond = "AND EXISTS (SELECT 1 FROM marco_info b WHERE b.seq = a.mi_seq AND b.flag = :flag)"
     rows = db.session.execute(text("""
-        select 
-        d , sum(reg_cnt) reg_cnt , sum(t_cnt) t_cnt , sum(f_cnt) f_cnt
-        from (
-            select
-            DATE_FORMAT(a.created_at, '%m/%d') AS d
-            , count(1) reg_cnt
-            , 0 t_cnt
-            , 0 f_cnt
-            from marco_info a
-            where DATE_FORMAT(a.created_at, '%Y%m') LIKE :base_mm
-            and a.flag = :reg_flag
-            group by 1
-            union all
-            SELECT DATE_FORMAT(a.created_at, '%m/%d') AS d
-                , 0 AS reg_cnt
-                , SUM(CASE WHEN a.status = 'y' THEN 1 ELSE 0 END) AS t_cnt
-                , SUM(CASE WHEN a.status = 'n' THEN 1 ELSE 0 END) AS f_cnt
-            FROM marco_detail a
-            WHERE DATE_FORMAT(a.created_at, '%Y%m') LIKE :base_mm
-            """ + detail_cond + """
-            group by 1
-        ) a
-        group by 1
-    """), {'base_mm': f'{base_mm}%', 'reg_flag': reg_flag, 'flag': flag}).mappings().all()
+        SELECT DATE_FORMAT(a.created_at, '%m/%d') AS d
+             , COUNT(DISTINCT b.seq) AS reg_cnt
+             , SUM(CASE WHEN a.status = 'y' THEN 1 ELSE 0 END) AS succ_cnt
+             , SUM(CASE WHEN a.status = 'n' THEN 1 ELSE 0 END) AS fail_cnt
+        FROM marco_detail a
+        JOIN marco_info b ON (a.mi_seq = b.seq)
+        WHERE DATE_FORMAT(a.created_at, '%Y%m%d') LIKE :base_mm
+        AND b.flag = :flag
+        GROUP BY 1
+        ORDER BY 1
+    """), {'base_mm': f'{base_mm}%', 'flag': flag or 'pickle'}).mappings().all()
     return {
         'categories': [r['d'] for r in rows],
         'series': [
             {'name': '등록', 'data': [int(r['reg_cnt'] or 0) for r in rows]},
-            {'name': '성공', 'data': [int(r['t_cnt'] or 0) for r in rows]},
-            {'name': '이상', 'data': [int(r['f_cnt'] or 0) for r in rows]},
+            {'name': '성공', 'data': [int(r['succ_cnt'] or 0) for r in rows]},
+            {'name': '이상', 'data': [int(r['fail_cnt'] or 0) for r in rows]},
         ],
     }
 

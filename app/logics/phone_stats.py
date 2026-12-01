@@ -34,7 +34,7 @@ def get_phone_stats(period: str, flag: str):
              , SUM(CASE WHEN a.status = 'n' THEN 1 ELSE 0 END) AS fail_cnt
         FROM marco_detail a
         JOIN marco_info b ON (a.mi_seq = b.seq)
-        WHERE DATE_FORMAT(b.created_at, '%Y%m%d') LIKE :period
+        WHERE DATE_FORMAT(a.created_at, '%Y%m%d') LIKE :period
           AND b.flag = :flag
         GROUP BY a.phone_number
         ORDER BY tot_cnt DESC, a.phone_number
