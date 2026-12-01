@@ -36,6 +36,8 @@
     .marco-table td.job-nm { text-align: left; white-space: pre-line; }
     .marco-table td.url { text-align: left; }
     .marco-table td.url a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* url_full (/marco_info_human): URL 을 줄이지 않고 전체 표시, 칸을 넘으면 칸 안에서 줄바꿈 */
+    .url-full .marco-table td.url a { white-space: normal; overflow: visible; overflow-wrap: anywhere; word-break: break-all; }
     .marco-table .dt { font-size: 13px; color: #555; }
     .marco-table .sort { font-weight: bold; }
     .marco-table td.etc { text-align: left; font-size: 13px; color: #555; }
@@ -62,7 +64,7 @@
     }
 </style>
 
-<div class="container py-4">
+<div class="container py-4 {{ 'url-full' if url_full else '' }}">
     <h2 class="page-title">{{ page_title }}</h2>
     <p class="page-desc">{{ marco_flag }} 매크로 작업(flag = {{ marco_flag }}) 중 입력한 전화번호가 아직 하지 않은 작업 목록입니다.</p>
 
