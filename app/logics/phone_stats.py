@@ -34,6 +34,7 @@ def get_phone_stats(period: str, flag: str):
         , a.tot_cnt
         , a.succ_cnt
         , a.fail_cnt
+        , c.custom_no
         , c.name
         , c.sex_nm
         , c.birth_day
