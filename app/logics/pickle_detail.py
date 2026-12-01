@@ -11,7 +11,7 @@ def normalize_ym(base_mm: str) -> str:
     return digits or datetime.now().strftime('%Y%m')
 
 
-PICKLE_FLAGS = ('pickle', 'endream')   # 구분 필터에서 고를 수 있는 값 (빈 값 = 전체)
+PICKLE_FLAGS = ('pickle', 'endream', 'human')   # 구분 필터에서 고를 수 있는 값 (빈 값 = 전체)
 
 
 def normalize_flag(flag) -> str:
@@ -19,7 +19,7 @@ def normalize_flag(flag) -> str:
     구분 필터 (기본값 pickle)
       - 파라미터 없음(메뉴로 처음 진입) 또는 허용되지 않는 값 → 'pickle'
       - 빈 값(화면에서 '전체' 선택, flag=) → '' = 전체
-      - pickle / endream → 그대로
+      - pickle / endream / human → 그대로
     """
     if flag is None:
         return 'pickle'
@@ -33,7 +33,7 @@ def get_pickle_detail(base_mm: str, flag: str = '', limit: int = 2000):
     """
     작업상세: 처리완료 기록(marco_detail) + 작업 정보(marco_info)
     조회 조건 : marco_detail.created_at 의 년월(YYYYMM) LIKE '입력값%'  (2026 → 2026년 전체, 202611 → 2026년 11월)
-               flag 가 있으면 marco_info.flag = flag (pickle / endream), 없으면 전체
+               flag 가 있으면 marco_info.flag = flag (pickle / endream / human), 없으면 전체
     반환 : (groups, total)  처리 기록 최대 limit 건을 작업(b.seq) 단위로 묶은 목록
            groups = [{seq, flag, job_nm, ..., t_cnt 성공 수, f_cnt 이상 수, last_at 최근 처리일시,
                       details: [{detail_seq, mi_seq, phone_number, status, etc, created_at}, ...]}, ...]
