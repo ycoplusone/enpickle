@@ -4,6 +4,39 @@
 {% block content %}
 <style>
     .container { max-width: 900px; }
+    .container.has-extra { max-width: 1600px; }   /* 추가 컬럼이 있으면 넓게 */
+    /* 추가 칸: 값을 줄이거나 줄바꿈하지 않고 한 줄 그대로 표시 (칸 너비는 값 길이에 맞춰 자동) */
+    .stat-table td.extra { text-align: left; font-size: 13px; white-space: nowrap; }
+    /* 값 색상 : Y 파랑, X 빨강 (인스타 연동은 O 파랑, X 빨강) */
+    .stat-table td.extra.val-y { color: #2563eb; font-weight: bold; }
+    .stat-table td.extra.val-x { color: #e74c3c; font-weight: bold; }
+
+    /* 틀고정: No ~ 이상(앞 5칸) 고정, 나머지(추가 컬럼)는 좌우 스크롤. PC 화면에서만 (모바일은 카드형) */
+    @media (min-width: 701px) {
+        /* sticky 칸이 테두리와 함께 고정되도록 separate 사용 → 선이 두 겹이 되지 않게 오른쪽·아래 선만 */
+        /* 표 너비 = 내용 너비(max-content): 추가 칸은 값 길이만큼 넓어지고, 화면보다 넓으면 .table-scroll 안에서 좌우 스크롤 */
+        .has-extra .stat-table { table-layout: auto; width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0;
+                                 border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+        .has-extra .stat-table th, .has-extra .stat-table td { border-width: 0 1px 1px 0; }
+        .has-extra .stat-table th:nth-child(-n+5),
+        .has-extra .stat-table td:nth-child(-n+5) { position: sticky; z-index: 1; background: #fff; }
+        .has-extra .stat-table th:nth-child(-n+5) { background: var(--bg-soft); z-index: 2; }
+        .has-extra .stat-table tr.sum-row td:nth-child(-n+5) { background: #f5ecfa; }
+        .has-extra .stat-table tr.stat-row:hover td:nth-child(-n+5) { background: #faf5fd; }
+        .has-extra .stat-table tr.stat-row.is-selected td:nth-child(-n+5) { background: #fdf1c7; }
+        /* left = 앞 칸들의 너비 합 (colgroup 너비: No 70 / 전화번호 140 / 작업 수·성공·이상 90) */
+        /* 고정 칸은 너비를 못 박아야 left 위치가 맞음 (No 70 / 전화번호 140 / 작업 수·성공·이상 90) */
+        .has-extra .stat-table :is(th, td):nth-child(1) { width: 70px; min-width: 70px; max-width: 70px; }
+        .has-extra .stat-table :is(th, td):nth-child(2) { width: 140px; min-width: 140px; max-width: 140px; }
+        .has-extra .stat-table :is(th, td):nth-child(n+3):nth-child(-n+5) { width: 90px; min-width: 90px; max-width: 90px; }
+        .has-extra .stat-table td.no-data { width: auto; max-width: none; }
+        .has-extra .stat-table :is(th, td):nth-child(1) { left: 0; }
+        .has-extra .stat-table :is(th, td):nth-child(2) { left: 70px; }
+        .has-extra .stat-table :is(th, td):nth-child(3) { left: 210px; }
+        .has-extra .stat-table :is(th, td):nth-child(4) { left: 300px; }
+        .has-extra .stat-table :is(th, td):nth-child(5) { left: 390px; box-shadow: 3px 0 4px -2px rgba(0, 0, 0, .18); }   /* 고정 경계선 */
+        .has-extra .stat-table td.no-data { position: static; box-shadow: none; }
+    }
     .page-title { color: #8e44ad; }
     .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .search-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
@@ -18,6 +51,11 @@
     .stat-table td.phone { font-family: monospace; }
     .stat-table td.num { text-align: right; padding-right: 14px; }
     .stat-table tr.sum-row td { background: #f5ecfa; font-weight: bold; }
+    /* 행 선택: 클릭한 행 1개를 노란 배경 + 왼쪽 보라 막대로 표시 (다시 클릭하면 해제) */
+    .stat-table tr.stat-row { cursor: pointer; }
+    .stat-table tr.stat-row:hover td { background: #faf5fd; }
+    .stat-table tr.stat-row.is-selected td { background: #fdf1c7; font-weight: bold; }
+    .stat-table tr.stat-row.is-selected td:first-child { box-shadow: inset 4px 0 0 #8e44ad; }
     .st-y { color: #27ae60; }
     .st-n { color: #e74c3c; }
     .no-data { padding: 40px; color: #999; }
@@ -29,10 +67,14 @@
     @media (max-width: 700px) {
         .search-form .field, .search-form input, .search-form select, .btn-search { flex: 1 1 100%; width: 100%; }
         .stat-table { table-layout: auto; }
+        .has-extra .stat-table { width: 100%; min-width: 0; }   /* 카드형: 내용 너비 대신 화면 너비 */
+        .stat-table td.extra { white-space: normal; word-break: break-all; }   /* 카드형은 좁으니 줄바꿈 허용 */
+        .stat-table tr.stat-row.is-selected { border: 2px solid #8e44ad; background: #fdf1c7; }
+        .stat-table tr.stat-row.is-selected td:first-child { box-shadow: none; }
     }
 </style>
 
-<div class="container py-4">
+<div class="container py-4 {{ 'has-extra' if extra_cols else '' }}">
     <h2 class="page-title">📱 번호별 작업 통계</h2>
     <p class="page-desc">처리 기록(marco_detail)을 전화번호별로 집계합니다. 기간은 <b>작업 등록일</b>(marco_info.created_at) 기준 앞자리 검색입니다. (202611 → 2026년 11월, 20261123 → 2026년 11월 23일)</p>
 
@@ -58,18 +100,30 @@
         <table class="table table-bordered stat-table table-cards">
             <colgroup>
                 <col style="width: 70px;">   {# No #}
+                {% if extra_cols %}
+                <col style="width: 140px;">  {# 전화번호 #}
+                <col style="width: 90px;">   {# 작업 수 #}
+                <col style="width: 90px;">   {# 성공 #}
+                <col style="width: 90px;">   {# 이상 #}
+                {# 쿼리에 추가한 컬럼 (좌우 스크롤 영역) #}
+                {% for c, label in extra_cols %}<col>{% endfor %}   {# 너비 자동 (값 길이만큼) #}
+                {% else %}
                 <col>                        {# 전화번호 #}
                 <col style="width: 18%;">    {# 작업 수 #}
                 <col style="width: 18%;">    {# 성공 #}
                 <col style="width: 18%;">    {# 이상 #}
+                {% endif %}
             </colgroup>
             <thead>
                 <tr>
                     <th>No</th>
                     <th><button type="button" class="btn-sort" data-key="phone" data-type="str">전화번호<span class="sort-ico">⇅</span></button></th>
-                    <th><button type="button" class="btn-sort" data-key="tot">작업 수<span class="sort-ico">⇅</span></button></th>
+                    <th><button type="button" class="btn-sort" data-key="tot">작업<br>수<span class="sort-ico">⇅</span></button></th>
                     <th><button type="button" class="btn-sort" data-key="succ">성공<span class="sort-ico">⇅</span></button></th>
                     <th><button type="button" class="btn-sort" data-key="fail">이상<span class="sort-ico">⇅</span></button></th>
+                    {% for c, label in extra_cols %}
+                    <th><button type="button" class="btn-sort" data-key="ex{{ loop.index0 }}" data-type="str">{# 띄어쓰기마다 줄바꿈 #}{% for part in label.split(' ') %}{{ part }}{% if not loop.last %}<br>{% endif %}{% endfor %}<span class="sort-ico">⇅</span></button></th>
+                    {% endfor %}
                 </tr>
             </thead>
             <tbody>
@@ -80,19 +134,27 @@
                     <td data-label="작업 수" class="num">{{ '{:,}'.format(total.tot_cnt) }}</td>
                     <td data-label="성공" class="num st-y">{{ '{:,}'.format(total.succ_cnt) }}</td>
                     <td data-label="이상" class="num st-n">{{ '{:,}'.format(total.fail_cnt) }}</td>
+                    {% for c, label in extra_cols %}<td data-label="{{ label }}"></td>{% endfor %}
                 </tr>
                 {% endif %}
                 {% for r in rows %}
                 <tr class="stat-row" data-idx="{{ loop.index0 }}" data-phone="{{ r.phone_number or '' }}"
-                    data-tot="{{ r.tot_cnt }}" data-succ="{{ r.succ_cnt }}" data-fail="{{ r.fail_cnt }}">
+                    data-tot="{{ r.tot_cnt }}" data-succ="{{ r.succ_cnt }}" data-fail="{{ r.fail_cnt }}"
+                    {% for c, label in extra_cols %} data-ex{{ loop.index0 }}="{{ '' if r[c] is none else r[c] }}"{% endfor %}>
                     <td data-label="No" class="row-no">{{ loop.index }}</td>
                     <td data-label="전화번호" class="phone">{{ r.phone_number or '-' }}</td>
                     <td data-label="작업 수" class="num">{{ '{:,}'.format(r.tot_cnt) }}</td>
                     <td data-label="성공" class="num st-y">{{ '{:,}'.format(r.succ_cnt) }}</td>
                     <td data-label="이상" class="num st-n">{{ '{:,}'.format(r.fail_cnt) }}</td>
+                    {% for c, label in extra_cols %}
+                    {% set v = '-' if r[c] is none or r[c] == '' else r[c] %}
+                    {% set yx = (v|string).strip()|upper %}
+                    {% set blue_val = 'O' if c == 'insta_conn_yn' else 'Y' %}   {# 인스타 연동은 O, 그 외는 Y 가 파랑 #}
+                    <td data-label="{{ label }}" class="extra {{ 'val-y' if yx == blue_val else ('val-x' if yx == 'X' else '') }}">{{ v }}</td>
+                    {% endfor %}
                 </tr>
                 {% else %}
-                <tr><td colspan="5" class="no-data">조회된 데이터가 없습니다.</td></tr>
+                <tr><td colspan="{{ 5 + extra_cols|length }}" class="no-data">조회된 데이터가 없습니다.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -118,11 +180,24 @@
             rows.sort((a, b) => {
                 if (!next) return a.dataset.idx - b.dataset.idx;
                 const va = a.dataset[key], vb = b.dataset[key];
-                const c = isStr ? va.localeCompare(vb) : Number(va) - Number(vb);
+                const c = isStr ? va.localeCompare(vb, 'ko', { numeric: true }) : Number(va) - Number(vb);
                 return (next === 'asc' ? c : -c) || (a.dataset.idx - b.dataset.idx);
             });
             rows.forEach((row, i) => { row.querySelector('.row-no').textContent = i + 1; tbody.appendChild(row); });
         });
+    });
+})();
+
+// 행 선택: 행을 클릭하면 그 행만 선택 표시, 같은 행을 다시 클릭하면 해제 (정렬해도 선택 유지)
+(function () {
+    const tbody = document.querySelector('.stat-table > tbody');
+    if (!tbody) return;
+    tbody.addEventListener('click', (e) => {
+        const row = e.target.closest('tr.stat-row');
+        if (!row || window.getSelection().toString()) return;   // 글자를 드래그해 복사할 때는 선택 안 바꿈
+        const was = row.classList.contains('is-selected');
+        tbody.querySelectorAll('tr.is-selected').forEach((tr) => tr.classList.remove('is-selected'));
+        if (!was) row.classList.add('is-selected');
     });
 })();
 </script>
