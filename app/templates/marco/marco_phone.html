@@ -1,5 +1,5 @@
-{% extends "base_bare.html" %}
-{# 독립 화면: 상단 메뉴 없음 (/marco_phone = pickle, /marco_info_human = human 공용 템플릿) #}
+{% extends layout|default("base_bare.html") %}
+{# 공용 템플릿: /marco_phone = pickle (독립 화면, 상단 메뉴 없음) / /marco_info_human = human (layout=base.html, 상단 메뉴 표시) #}
 
 {% block content %}
 <style>

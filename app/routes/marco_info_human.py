@@ -15,7 +15,7 @@ def marco_info_human():
     """
     전화번호 기준 human 매크로 작업(marco_info.flag='human') 중 아직 안 한 작업 조회
     /marco_phone 과 같은 화면·조건 (템플릿 marco/marco_phone.html 공용), 구분만 human
-    독립 화면 (상단 메뉴 없음)
+    로그인 필요, 상단 메뉴 표시 (layout = base.html)
     전화번호는 DEFAULT_PHONE 으로 고정 (입력 칸 읽기 전용, ?phone= 으로 넘겨도 무시)
     예) /marco_info_human
     """
@@ -23,7 +23,7 @@ def marco_info_human():
     rows, total = get_marco_by_phone(phone, flag=MARCO_FLAG)
 
     return render_template(
-        'marco/marco_phone.html',
+        'marco/marco_phone.html', layout='base.html',
         phone=phone, phone_fixed=True, rows=rows, total=total, searched=True,
         page_title='🙋 전화번호별 작업 조회 (human)', marco_flag=MARCO_FLAG,
         list_endpoint='marco_info_human_bp.marco_info_human',
