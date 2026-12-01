@@ -31,11 +31,20 @@ def survey_marco():
            due_dt (선택: 마감일자 YYYYMMDD / YYYY-MM-DD) → 새 행을 등록할 때 YYYYMMDD 로 저장 (시간은 버림)
            ann_dt (선택: 발표일자, due_dt 와 같은 형식)
            prize_nm (선택: 상품, 64자) / prize_cnt (선택: 갯수, 64자) / event_nm (선택: 이벤트 종류, 64자) / etc (선택: 특이사항, 128자)
-           marco_flag (선택: marco_info.flag 구분값 human / pickle / endream / none, 없으면 'pickle')
+           marco_flag (선택: marco_info.flag 구분값, 없으면 'pickle')
+             - 허용값 : human / pickle / endream / none  (MARCO_FLAGS, /survey_join 과 동일 목록)
+             - 대소문자·앞뒤 공백 무시 (' Endream ' → 'endream'), 안 보내거나 빈 값이면 'pickle'
+             - 허용값이 아니면 400 {"error": "marco_flag must be one of human, pickle, endream, none"}
+             - 처음 보는 url → 새 marco_info 행의 flag 로 저장, 응답 시점에 이미 commit 됨
+             - 이미 있는 url → 무시 (기존 행의 flag 는 바뀌지 않고 횟수만 +1)
+             - 이미 있는 url + flag 'Z' → temp_marco_info 에 새로 쌓는 행의 flag 로 저장
            phone_number (선택: 전화번호, 숫자만 저장, 최대 32자, 없으면 '' 공백) → marco_info / temp_marco_info 동일 저장
            ※ marco_flag, sort ~ phone_number 는 새 행을 만들 때만 저장 (같은 날 같은 url 재호출 시 기존 값 유지)
     응답 : {"status": "ok", "seq": marco_info.seq}  (새로 등록했으면 새 seq, 이미 있는 url 이면 기존 seq)
     예) curl -X POST http://localhost:5000/survey_marco -d "job_nm=설문A" -d "url=https://example.com/s?id=1" -d "phone_number=01012345678"
+        curl -X POST http://localhost:5000/survey_marco -d "job_nm=설문B" -d "url=https://example.com/s?id=2" -d "marco_flag=endream"
+        curl -X POST http://localhost:5000/survey_marco -H "Content-Type: application/json" \\
+             -d '{"job_nm": "설문C", "url": "https://example.com/s?id=3", "marco_flag": "human"}'
     """
     data = request.get_json(silent=True) or {}
     job_nm = request.values.get('job_nm') or data.get('job_nm')
