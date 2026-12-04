@@ -5,7 +5,6 @@
 <style>
     .container { max-width: 1400px; }
     .page-title { color: #8e44ad; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .find-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px 15px; margin-bottom: 16px;
                  background: #fafafa; border: 1px solid #eee; border-radius: 6px; }
     .find-form .field { display: flex; flex-direction: column; gap: 4px; }
@@ -41,10 +40,6 @@
 
 <div class="container py-4">
     <h2 class="page-title">🔍 설문지 찾아보기</h2>
-    <p class="page-desc">
-        url 등록 전에 이미 등록된 작업이 있는지 확인합니다. (<code>/survey_marco/check</code> API 사용, 제목·url 중 하나만 입력해도 됩니다)<br>
-        같은 url 이 있으면 <b>same_data</b>(1건), url 은 없고 제목이 비슷하면 <b>similar_data</b>(n건), 둘 다 없으면 <b>no_data</b> 입니다.
-    </p>
 
     <form class="find-form" id="find-form">
         <div class="field f-title">

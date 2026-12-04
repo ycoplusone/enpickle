@@ -1,0 +1,68 @@
+from sqlalchemy import text
+
+from app import db
+
+
+# 상태 컬럼 : API 입력 키 → (DB 컬럼, 화면 이름)
+YN_COLUMNS = {
+    'instra_yn': '인스타',
+    'google_yn': '구글',
+    'naver_yn': '네이버',
+    'kakao_yn': '카카오',
+}
+TOKEN_COLUMN = 'Unused_token'   # 잔여사용량 (varchar 32)
+TOKEN_MAX_LEN = 32
+
+
+def normalize_phone(value) -> str:
+    """전화번호는 숫자만 저장 (010-1234-5678 → 01012345678)"""
+    return ''.join(ch for ch in str(value or '') if ch.isdigit())
+
+
+def get_live_list(phone: str = '', limit: int = 1000):
+    """
+    전화번호별 상태 (marco_live_info) 조회
+    - phone 이 있으면 숫자 부분 검색
+    반환 : (rows, total) 갱신일시 최신 순, 최대 limit 건
+    """
+    cond, params = '', {'limit': limit}
+    phone = normalize_phone(phone)
+    if phone:
+        cond = 'WHERE phone_number LIKE :phone'
+        params['phone'] = f'%{phone}%'
+
+    total = db.session.execute(text(f"SELECT COUNT(*) FROM marco_live_info {cond}"), params).scalar() or 0
+    rows = db.session.execute(text(f"""
+        SELECT phone_number
+             , instra_yn
+             , google_yn
+             , naver_yn
+             , kakao_yn
+             , Unused_token AS unused_token
+             , updated_at
+        FROM marco_live_info
+        {cond}
+        ORDER BY updated_at DESC, phone_number
+        LIMIT :limit
+    """), params).mappings().all()
+    return rows, total
+
+
+def save_live_status(phone: str, values: dict) -> None:
+    """
+    상태 등록 (없으면 INSERT, 있으면 넘어온 컬럼만 UPDATE) + updated_at = NOW()
+    - values 의 키는 YN_COLUMNS / TOKEN_COLUMN 중 하나 (호출 전에 검증된 값만 전달)
+    """
+    cols = [c for c in values if c in YN_COLUMNS or c == TOKEN_COLUMN]
+    params = {'phone': phone, **{c: values[c] for c in cols}}
+
+    insert_cols = ', '.join(['phone_number', *cols, 'updated_at'])
+    insert_vals = ', '.join([':phone', *[f':{c}' for c in cols], 'NOW()'])
+    updates = ', '.join([*[f'{c} = VALUES({c})' for c in cols], 'updated_at = NOW()'])
+
+    db.session.execute(text(f"""
+        INSERT INTO marco_live_info ({insert_cols})
+        VALUES ({insert_vals})
+        ON DUPLICATE KEY UPDATE {updates}
+    """), params)
+    db.session.commit()

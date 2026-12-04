@@ -6,7 +6,6 @@
     .container { max-width: 1200px; }
     .page-title { color: #8e44ad; }
     .notice-link { font-size: 14px; font-weight: normal; margin-left: 10px; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .notice-form {
         display: flex;
         flex-direction: column;
@@ -58,10 +57,9 @@
 </style>
 
 <div class="container py-4">
-    <h2 class="page-title">📌 피클 공지
+    <h2 class="page-title">📌 작업 공지
         <a class="notice-link" href="{{ url_for('marco_notice_bp.marco_notice_latest') }}" target="_blank" rel="noopener" title="가장 최근 공지 (텍스트)">( 공지링크 )</a>
     </h2>
-    <p class="page-desc">공지를 등록하고 등록 이력을 확인합니다. (등록만 가능, 수정·삭제 불가)</p>
 
     <form class="notice-form" method="POST" action="{{ url_for('marco_notice_bp.marco_notice') }}"
           onsubmit="return confirm('공지를 등록할까요? 등록 후 수정·삭제할 수 없습니다.');">

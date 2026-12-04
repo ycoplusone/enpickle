@@ -5,7 +5,6 @@
 <style>
     .container { max-width: 1600px; }
     .page-title { color: #8e44ad; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .search-form {
         display: flex;
         flex-wrap: wrap;
@@ -65,7 +64,6 @@
 
 <div class="container py-4">
     <h2 class="page-title">{{ page_title }}</h2>
-    <p class="page-desc">{{ marco_flag }} 매크로 작업(flag = {{ marco_flag }}) 중 입력한 전화번호가 아직 하지 않은 작업 목록입니다.</p>
 
     <form class="search-form" method="GET" action="{{ url_for(list_endpoint) }}">
         <div class="field f-phone">

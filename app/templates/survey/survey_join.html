@@ -11,21 +11,6 @@
   .flag-human { color: #27ae60; font-weight: bold; }
   .flag-endream { color: #2980b9; font-weight: bold; }
   .flag-none { color: #999; }
-.chart-container {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  justify-content: space-between;
-  padding: 5px;
-}
-.chart-box {
-  flex: 1 1 250px;
-  max-width: 100%;
-  min-width: 260px;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-}
-
 #surveyTable {
   table-layout: fixed;
   width: 100%;
@@ -155,7 +140,6 @@
   .job-form .field { flex: 1 1 100%; }
   .job-form .btn-job { flex: 1 1 0; }
   #surveyTable tbody tr.is-selected { background: #fff3cd; }
-  .chart-box { min-width: 0; flex-basis: 100%; }
   .form-row button { flex: 1 1 100%; }
   .survey-table-wrap { max-height: none; overflow: visible; }
   #surveyTable { table-layout: auto; }
@@ -235,12 +219,6 @@
             formaction="{{ url_for('survey_join.surveyJobUpdate') }}" hidden>수정</button>
     <button type="button" class="btn-job btn-job-cancel" id="btn-job-cancel" hidden>취소</button>
   </form>
-
-  <div class="chart-container">
-    <div id="chart-sales" class="chart-box"></div>
-    <div id="chart-expense" class="chart-box"></div>
-    <div id="chart-months" class="chart-box"></div>
-  </div>
 
   <div class="survey-table-wrap">
     <table id="surveyTable" class="table-cards">
@@ -329,46 +307,7 @@
 {% block script %}
 
 <script>
-  // 참여 통계 차트 (시간별 / 일별 / 월별)
-  // - 표/버튼 동작을 막지 않도록 첫 화면을 그린 뒤(requestAnimationFrame) 순서대로 생성
-  // - 점이 많으면(일별 1년치 등) 값 표시·점 표시를 끄고 마우스 오버(툴팁)로만 확인 → 렌더링 부담 감소
-  (function () {
-    if (!window.toastui) return;
-    const LABEL_MAX = 31;   // 이 개수 이하일 때만 값/점 표시
-    const charts = [
-      ['chart-sales',   '시간별', {{ sales_data | tojson }}],
-      ['chart-expense', '일별',   {{ expense_data | tojson }}],
-      ['chart-months',  '월별',   {{ months_data | tojson }}],
-    ];
-    const draw = ([id, title, data]) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const few = (data.categories || []).length <= LABEL_MAX;
-      toastui.Chart.lineChart({
-        el: el,
-        data: data,
-        options: {
-          chart: { title: title, width: 'auto', height: 200, animation: false },
-          xAxis: { type: 'category' },
-          yAxis: { title: '개수' },
-          series: { showDot: few, dataLabels: { visible: few, offsetY: -10 } },
-          legend: { align: 'top', selectable: false, visible: false },
-          exportMenu: { visible: false }
-        }
-      });
-    };
-    const next = () => {
-      const c = charts.shift();
-      if (!c) return;
-      try { draw(c); } catch (e) { console.error(e); }   // 한 차트 오류가 나머지를 막지 않게
-      requestAnimationFrame(next);
-    };
-    requestAnimationFrame(next);
-  })();
-</script>
-<script>
   // 작업 등록/수정: 표의 행 클릭 → 입력란에 채우고 수정 모드
-  // (차트 스크립트 오류와 무관하게 동작하도록 별도 <script> 로 분리)
   (function () {
     const form = document.getElementById('job-form');
     const f = {

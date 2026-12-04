@@ -6,7 +6,6 @@
 <style>
     .container { max-width: 1400px; }
     .page-title { color: #8e44ad; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .box {
         display: flex;
         flex-wrap: wrap;
@@ -59,8 +58,7 @@
 </style>
 
 <div class="container py-4">
-    <h2 class="page-title">💬 피클 질문/답변</h2>
-    <p class="page-desc">전화번호로 질문과 답변을 조회하고 새 질문을 등록합니다.</p>
+    <h2 class="page-title">💬 작업 질문/답변</h2>
 
     {# 조회 #}
     <form class="box" method="GET" action="{{ url_for('marco_qna_bp.marco_qna') }}">

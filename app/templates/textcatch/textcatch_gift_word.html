@@ -4,7 +4,6 @@
 <style>
     .container { max-width: 1000px; }
     .page-title { color: #c0392b; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
 
     .add-form, .search-form {
         display: flex;
@@ -48,7 +47,6 @@
 
 <div class="container py-4">
     <h2 class="page-title">🎁상품권 판별 단어 관리</h2>
-    <p class="page-desc">수신 메시지(SMS/MMS)의 기프티콘 여부를 판별할 때 사용하는 단어입니다. 사용여부가 N 인 단어는 판별에서 제외됩니다. 메시지에 단어가 포함되면 점수만큼 더하며, 음수 점수는 감점됩니다.</p>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
