@@ -11,6 +11,12 @@ def normalize_ym(base_mm: str) -> str:
     return digits or datetime.now().strftime('%Y%m')
 
 
+def _url_like(url: str) -> str:
+    """url 부분 검색어 → LIKE 패턴 (%, _ 는 문자 그대로 찾도록 이스케이프)"""
+    url = (url or '').strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return f'%{url}%'
+
+
 PICKLE_FLAGS = ('pickle', 'endream', 'human')   # 구분 필터에서 고를 수 있는 값 (빈 값 = 전체)
 
 
@@ -29,11 +35,12 @@ def normalize_flag(flag) -> str:
     return flag if flag in PICKLE_FLAGS else 'pickle'
 
 
-def get_pickle_detail(base_mm: str, flag: str = '', limit: int = 2000):
+def get_pickle_detail(base_mm: str, flag: str = '', url: str = '', limit: int = 2000):
     """
     작업상세: 처리완료 기록(marco_detail) + 작업 정보(marco_info)
     조회 조건 : marco_detail.created_at 의 년월(YYYYMM) LIKE '입력값%'  (2026 → 2026년 전체, 202611 → 2026년 11월)
                flag 가 있으면 marco_info.flag = flag (pickle / endream / human), 없으면 전체
+               url 이 있으면 marco_info.url 부분 검색 (LIKE '%입력값%')
     반환 : (groups, total)  처리 기록 최대 limit 건을 작업(b.seq) 단위로 묶은 목록
            groups = [{seq, flag, job_nm, ..., t_cnt 성공 수, f_cnt 이상 수, last_at 최근 처리일시,
                       details: [{detail_seq, mi_seq, phone_number, status, etc, created_at}, ...]}, ...]
@@ -48,6 +55,9 @@ def get_pickle_detail(base_mm: str, flag: str = '', limit: int = 2000):
     if flag:
         base += "  AND b.flag = :flag\n"
         params['flag'] = flag
+    if url:
+        base += "  AND b.url LIKE :url\n"
+        params['url'] = _url_like(url)
 
     total = db.session.execute(text("SELECT COUNT(*) " + base), params).scalar() or 0
     rows = db.session.execute(text("""
@@ -74,11 +84,12 @@ def get_pickle_detail(base_mm: str, flag: str = '', limit: int = 2000):
     return _group_by_seq(rows), total
 
 
-def get_pickle_chart(base_mm: str, flag: str = ''):
+def get_pickle_chart(base_mm: str, flag: str = '', url: str = ''):
     """
     작업상세 막대 그래프 데이터 (toastui columnChart 형식)
     조회 조건 : marco_info.created_at 의 년월일(YYYYMMDD) LIKE '입력값%'  (2026 / 202611 / 20261130)
                marco_info.flag = flag (없으면/전체면 'pickle')
+               url 이 있으면 marco_info.url 부분 검색 (LIKE '%입력값%')
     x축 : 작업 등록일(marco_info.created_at) 일별(MM/DD)
     series : 등록 수(처리 기록이 있는 작업 수, DISTINCT b.seq), 성공 수(status='y'), 이상 수(status='n')
     """
@@ -91,9 +102,11 @@ def get_pickle_chart(base_mm: str, flag: str = ''):
         JOIN marco_info b ON (a.mi_seq = b.seq)
         WHERE DATE_FORMAT(a.created_at, '%Y%m%d') LIKE :base_mm
         AND b.flag = :flag
+        AND (:url = '' OR b.url LIKE :url_like)
         GROUP BY 1
         ORDER BY 1
-    """), {'base_mm': f'{base_mm}%', 'flag': flag or 'pickle'}).mappings().all()
+    """), {'base_mm': f'{base_mm}%', 'flag': flag or 'pickle',
+          'url': url or '', 'url_like': _url_like(url)}).mappings().all()
     return {
         'categories': [r['d'] for r in rows],
         'series': [

@@ -24,6 +24,7 @@
     .flag-human { color: #27ae60; font-weight: bold; }
     .flag-endream { color: #2980b9; font-weight: bold; }
     .search-form select { width: 140px; }
+    .search-form input.f-url { width: 320px; font-family: inherit; }
     .flag-none { color: #999; }
     .st-y { color: #27ae60; font-weight: bold; }   /* 성공(완료) */
     .st-n { color: #e74c3c; font-weight: bold; }   /* 이상(미완료) */
@@ -62,7 +63,7 @@
         .detail-table { table-layout: auto; }
         tr.detail-row.open { display: block; }
         tr.detail-row > td { padding: 6px 0; }
-        .search-form .field, .search-form input, .search-form select, .btn-search { flex: 1 1 100%; width: 100%; }
+        .search-form .field, .search-form input, .search-form input.f-url, .search-form select, .btn-search { flex: 1 1 100%; width: 100%; }
     }
 </style>
 
@@ -82,6 +83,10 @@
                 <option value="{{ f }}" {% if flag == f %}selected{% endif %}>{{ f }}</option>
                 {% endfor %}
             </select>
+        </div>
+        <div class="field">
+            <label for="url">URL</label>
+            <input type="text" id="url" name="url" value="{{ url }}" placeholder="url 검색" class="f-url">
         </div>
         <button type="submit" class="btn-search">조회</button>
     </form>
@@ -185,6 +190,7 @@
                                             <input type="hidden" name="mi_seq" value="{{ d.mi_seq }}">
                                             <input type="hidden" name="base_mm" value="{{ base_mm }}">
                                             <input type="hidden" name="flag" value="{{ flag }}">
+                                            <input type="hidden" name="url" value="{{ url }}">
                                             <button type="submit" class="btn-redo">재수행</button>
                                         </form>
                                         {% endif %}

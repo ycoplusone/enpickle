@@ -10,13 +10,14 @@ pickle_detail_bp = Blueprint('pickle_detail_bp', __name__)
 
 @pickle_detail_bp.route('/pickle_detail', methods=['GET'])
 def pickle_detail():
-    """작업상세: 처리완료 기록 조회 (조회 년월 like 검색 + 구분 필터, 예: /pickle_detail?base_mm=202611&flag=endream)"""
+    """작업상세: 처리완료 기록 조회 (조회 년월 like 검색 + 구분 필터 + url 부분 검색, 예: /pickle_detail?base_mm=202611&flag=endream&url=naver)"""
     base_mm = normalize_ym(request.args.get('base_mm'))
     flag = normalize_flag(request.args.get('flag'))
-    groups, total = get_pickle_detail(base_mm, flag)
+    url = (request.args.get('url') or '').strip()[:500]
+    groups, total = get_pickle_detail(base_mm, flag, url)
     shown = sum(len(g['details']) for g in groups)
-    chart_data = get_pickle_chart(base_mm, flag)
-    return render_template('marco/pickle_detail.html', base_mm=base_mm, flag=flag, flags=PICKLE_FLAGS,
+    chart_data = get_pickle_chart(base_mm, flag, url)
+    return render_template('marco/pickle_detail.html', base_mm=base_mm, flag=flag, flags=PICKLE_FLAGS, url=url,
                            groups=groups, total=total, shown=shown, chart_data=chart_data)
 
 
@@ -32,4 +33,5 @@ def pickle_detail_redo():
     return redirect(url_for('pickle_detail_bp.pickle_detail',
                             base_mm=request.form.get('base_mm', ''),
                             flag=request.form.get('flag', ''),
+                            url=request.form.get('url') or None,
                             _anchor=f'job-{mi_seq}' if mi_seq.isdigit() else None))
