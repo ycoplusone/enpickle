@@ -6,7 +6,6 @@
     .container { max-width: 1600px; }
     .page-title { color: #8e44ad; }
     .qna-link { font-size: 14px; font-weight: normal; margin-left: 10px; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .btn-main {
         padding: 10px 18px;
         border: none;
@@ -54,7 +53,7 @@
 
     .bulk-box { margin-bottom: 20px; padding: 12px 15px; background: #faf5fc; border: 1px solid #e8daef; border-radius: 6px; }
     .bulk-box summary { cursor: pointer; font-weight: bold; color: #8e44ad; }
-    .bulk-box .bulk-desc { font-size: 12px; color: #888; margin: 8px 0; }
+    #bulk-form { margin-top: 10px; }
     .bulk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .bulk-grid .field { display: flex; flex-direction: column; gap: 4px; }
     .bulk-grid label { font-size: 12px; color: #888; }
@@ -76,7 +75,6 @@
     <h2 class="page-title">🛠️ 질문/답변 관리
         <a class="qna-link" href="{{ url_for('marco_qna_bp.marco_qna') }}" target="_blank" rel="noopener" title="피클 질문 화면 (새 탭, 로그인 불필요)">( 질문 화면 )</a>
     </h2>
-    <p class="page-desc">전체 질문을 최신 순으로 보고, 각 행에서 답변을 등록·수정하고, 파일1~3 은 칸마다 업로드(교체)·삭제할 수 있습니다.</p>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, msg in messages %}
@@ -86,12 +84,7 @@
 
     {# ---------- 관리자 질문 일괄 배포 ---------- #}
     <details class="bulk-box">
-        <summary>📢 관리자 질문 배포 (수신 번호 {{ '{:,}'.format(receiver_count) }}개)</summary>
-        <p class="bulk-desc">
-            수신 번호(received_phone_list) 전체에 질문 + 답변을 한 번에 등록합니다.<br>
-            파일1~3 은 폴더를 선택하면 파일명 순서대로 번호 순서에 1개씩 지정합니다.
-            파일이 번호보다 많으면 번호 수만큼만 첨부하고, 적으면 나머지 번호는 첨부 없이 저장합니다.
-        </p>
+        <summary>📢 질문하기 (수신 번호 {{ '{:,}'.format(receiver_count) }}개)</summary>
         <form id="bulk-form" method="POST" action="{{ url_for('marco_qna_bp.marco_qna_bulk') }}" enctype="multipart/form-data">
             <div class="bulk-grid">
                 <div class="field">
@@ -113,7 +106,7 @@
                 </div>
             </div>
             <div class="bulk-actions">
-                <button type="submit" class="btn-main" {% if not receiver_count %}disabled{% endif %}>일괄 배포</button>
+                <button type="submit" class="btn-main" {% if not receiver_count %}disabled{% endif %}>확인</button>
             </div>
         </form>
     </details>

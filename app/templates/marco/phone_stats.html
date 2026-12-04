@@ -38,7 +38,6 @@
         .has-extra .stat-table td.no-data { position: static; box-shadow: none; }
     }
     .page-title { color: #8e44ad; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .search-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
     .search-form .field { display: flex; flex-direction: column; gap: 4px; }
     .search-form label { font-size: 12px; color: #888; }
@@ -76,7 +75,6 @@
 
 <div class="container py-4 {{ 'has-extra' if extra_cols else '' }}">
     <h2 class="page-title">📱 번호별 작업 통계</h2>
-    <p class="page-desc">처리 기록(marco_detail)을 전화번호별로 집계합니다. 기간은 <b>작업 등록일</b>(marco_info.created_at) 기준 앞자리 검색입니다. (202611 → 2026년 11월, 20261123 → 2026년 11월 23일)</p>
 
     <form class="search-form" method="GET" action="{{ url_for('phone_stats_bp.phone_stats') }}">
         <div class="field">

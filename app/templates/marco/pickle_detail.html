@@ -5,7 +5,6 @@
 <style>
     .container { max-width: 1600px; }
     .page-title { color: #8e44ad; }
-    .page-desc { font-size: 13px; color: #888; margin-bottom: 16px; }
     .search-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
     .search-form .field { display: flex; flex-direction: column; gap: 4px; }
     .search-form label { font-size: 12px; color: #888; }
@@ -69,7 +68,6 @@
 
 <div class="container py-4">
     <h2 class="page-title">🥒 작업상세</h2>
-    <p class="page-desc">처리완료 기록(marco_detail)과 작업 정보(marco_info)입니다. 조회 년월은 처리 시각 기준 앞자리 검색입니다. (2026 → 2026년 전체, 202611 → 2026년 11월)</p>
 
     <form class="search-form" method="GET" action="{{ url_for('pickle_detail_bp.pickle_detail') }}">
         <div class="field">
