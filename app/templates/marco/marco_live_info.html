@@ -2,6 +2,8 @@
 {# 전화번호별 상태: marco_live_info 조회 전용 (갱신일시 최신 순). 등록은 API /marco_live_info/save #}
 
 {% block content %}
+{# 헤더 이름 줄바꿈: 4글자 이상이면 앞 2글자에서 끊음 (당일성공 → 당일/성공, 잔여사용량 → 잔여/사용량) #}
+{% macro hdr(name) %}{% if name|length >= 4 %}{{ name[:2] }}<br>{{ name[2:] }}{% else %}{{ name }}{% endif %}&nbsp;<span class="sort-mark">↕</span>{% endmacro %}
 <style>
     .container { max-width: 1200px; }
     .page-title { color: #8e44ad; }
@@ -16,8 +18,10 @@
     .yn-Y { color: #27ae60; font-weight: bold; }
     .yn-N { color: #e74c3c; font-weight: bold; }
     .yn-none { color: #bbb; }
+    .live-table td.cnt { text-align: right; }
     .no-data { padding: 40px; color: #999; }
-    .live-table th.th-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+    .live-table th.th-sort { cursor: pointer; user-select: none; }
+    .live-table thead th { line-height: 1.25; vertical-align: middle; text-align: center; word-break: keep-all; }
     .live-table th.th-sort:hover { background: #f3e9f8; }
     .live-table th.th-sort .sort-mark { font-size: 11px; color: #999; }
     .live-table th.th-sort.asc .sort-mark,
@@ -43,20 +47,22 @@
         <table class="live-table table-cards" id="liveTable">
             <colgroup>
                 <col style="width: 60px;">   {# No #}
-                <col style="width: 120px;">  {# 사설번호 #}
+                <col style="width: 100px;">  {# 사설번호 #}
                 <col>                        {# 전화번호 #}
-                {% for col in yn_columns %}<col style="width: 80px;">{% endfor %}
-                <col style="width: 110px;">  {# 잔여사용량 #}
-                <col style="width: 150px;">  {# 갱신일시 #}
+                {% for col in yn_columns %}<col style="width: 72px;">{% endfor %}
+                <col style="width: 76px;">   {# 잔여사용량 #}
+                {% for key, name in cnt_columns %}<col style="width: 68px;">{% endfor %}
+                <col style="width: 140px;">  {# 갱신일시 #}
             </colgroup>
             <thead>
                 <tr>
                     <th>No</th>
-                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">사설번호 <span class="sort-mark">↕</span></th>
-                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">전화번호 <span class="sort-mark">↕</span></th>
-                    {% for col, name in yn_columns.items() %}<th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ name }} <span class="sort-mark">↕</span></th>{% endfor %}
-                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">잔여사용량 <span class="sort-mark">↕</span></th>
-                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">갱신일시 <span class="sort-mark">↕</span></th>
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ hdr('사설번호') }}</th>
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ hdr('전화번호') }}</th>
+                    {% for col, name in yn_columns.items() %}<th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ hdr(name) }}</th>{% endfor %}
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ hdr('잔여사용량') }}</th>
+                    {% for key, name in cnt_columns %}<th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ hdr(name) }}</th>{% endfor %}
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ hdr('갱신일시') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -70,10 +76,14 @@
                     <td data-label="{{ name }}" data-v="{{ v or '' }}">{% if v %}<span class="yn-{{ v }}">{{ v }}</span>{% else %}<span class="yn-none">-</span>{% endif %}</td>
                     {% endfor %}
                     <td data-label="잔여사용량" data-v="{{ row.unused_token if row.unused_token is not none else '' }}">{{ row.unused_token if row.unused_token not in (none, '') else '-' }}</td>
+                    {% for key, name in cnt_columns %}
+                    {% set v = row[key] %}
+                    <td data-label="{{ name }}" class="cnt" data-v="{{ v if v is not none else '' }}">{{ '{:,}'.format(v|int) if v is not none else '-' }}</td>
+                    {% endfor %}
                     <td data-label="갱신일시" class="dt" data-v="{{ row.updated_at.strftime('%Y-%m-%d %H:%M:%S') if row.updated_at else '' }}">{{ row.updated_at.strftime('%y.%m.%d %H:%M:%S') if row.updated_at else '-' }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="{{ 6 + yn_columns|length }}" class="no-data">조회된 데이터가 없습니다.</td></tr>
+                <tr><td colspan="{{ 6 + yn_columns|length + cnt_columns|length }}" class="no-data">조회된 데이터가 없습니다.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

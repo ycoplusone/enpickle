@@ -2,7 +2,7 @@ from flask import Blueprint, render_template, request, jsonify
 
 from app.logics.marco_live import (
     get_live_list, save_live_status, normalize_phone,
-    YN_COLUMNS, TOKEN_COLUMN, TOKEN_MAX_LEN,
+    YN_COLUMNS, CNT_COLUMNS, TOKEN_COLUMN, TOKEN_MAX_LEN,
 )
 
 marco_live_bp = Blueprint('marco_live_bp', __name__)
@@ -14,7 +14,8 @@ def marco_live_list():
     phone = (request.args.get('phone') or '').strip()
     rows, total = get_live_list(phone)
     return render_template('marco/marco_live_info.html',
-                           rows=rows, total=total, phone=phone, yn_columns=YN_COLUMNS)
+                           rows=rows, total=total, phone=phone, yn_columns=YN_COLUMNS,
+                           cnt_columns=CNT_COLUMNS)
 
 
 @marco_live_bp.route('/marco_live_info/save', methods=['GET', 'POST'])
@@ -22,7 +23,7 @@ def marco_live_save():
     """
     전화번호별 상태 등록 API (로그인 인증 제외)
     입력 : phone_number (필수, 숫자만 저장) + 아래 중 넘어온 값만 갱신 (form / query / JSON 모두 가능)
-           instra_yn, google_yn, naver_yn, kakao_yn : Y 또는 N
+           instra_yn, google_yn, naver_yn, kakao_yn, utube_yn : Y 또는 N
            Unused_token (또는 unused_token)         : 잔여사용량, 32자 이하
     동작 : 번호가 없으면 새로 등록, 있으면 넘어온 값만 수정 (updated_at 은 항상 현재 시각)
     응답 : {"result": "ok", "phone_number": "...", "updated": [...]} / 오류 시 {"error": "..."}, 400
