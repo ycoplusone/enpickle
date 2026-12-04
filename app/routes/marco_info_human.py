@@ -27,6 +27,7 @@ def marco_info_human():
         phone=phone, phone_fixed=True, rows=rows, total=total, searched=True,
         page_title='🙋 전화번호별 작업 조회 (human)', marco_flag=MARCO_FLAG,
         list_endpoint='marco_info_human_bp.marco_info_human',
+        url_copy=True,   # URL 칸 끝에 복사 버튼 표시 (human 화면만)
         done_endpoint='marco_info_human_bp.marco_info_human_done',
         today=datetime.now().strftime('%Y%m%d'),   # 마감일 지남/오늘 표시용
     )

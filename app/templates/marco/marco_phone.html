@@ -37,6 +37,10 @@
     /* URL 은 줄이지 않고 전체 표시: 칸을 넘으면 칸 안에서 줄바꿈 (띄어쓰기 없는 주소도 끊어서) */
     .marco-table td.url a { display: block; white-space: normal; overflow-wrap: anywhere; word-break: break-all; }
     .marco-table .dt { font-size: 13px; color: #555; }
+    /* URL 복사 버튼 (url_copy=True 인 화면만, /marco_info_human) */
+    .btn-copy-url { margin-top: 4px; padding: 2px 8px; font-size: 12px; border: 1px solid #8e44ad; border-radius: 4px; background: #fff; color: #8e44ad; cursor: pointer; }
+    .btn-copy-url:hover { background: #f3e9f8; }
+    .btn-copy-url.copied { border-color: #27ae60; color: #27ae60; }
     .marco-table .sort { font-weight: bold; }
     .marco-table td.etc { text-align: left; font-size: 13px; color: #555; }
     .marco-table td.prize { text-align: left; }
@@ -143,7 +147,9 @@
                         {% if ann|length == 8 %}{{ ann[2:4] }}.{{ ann[4:6] }}.{{ ann[6:8] }}{% else %}{{ ann or '-' }}{% endif %}
                     </td>
                     <td class="url" data-label="URL">
-                        {% if row.url %}<a href="{{ row.url|safe_href }}" target="_blank" rel="noreferrer" title="{{ row.url }}">{{ row.url }}</a>{% else %}-{% endif %}
+                        {% if row.url %}<a href="{{ row.url|safe_href }}" target="_blank" rel="noreferrer" title="{{ row.url }}">{{ row.url }}</a>
+                        {% if url_copy %}<button type="button" class="btn-copy-url" data-url="{{ row.url }}" title="URL 복사">📋 복사</button>{% endif %}
+                        {% else %}-{% endif %}
                     </td>
                     <td class="etc cell-block" data-label="특이사항">{{ row.etc or '' }}</td>
                     <td data-label="등록일시" class="dt">{% if row.created_at %}{{ row.created_at.strftime('%y.%m.%d') }}<br>{{ row.created_at.strftime('%H:%M') }}{% else %}-{% endif %}</td>
@@ -176,4 +182,45 @@
     <p class="no-data">전화번호를 입력하고 조회하세요.</p>
     {% endif %}
 </div>
+
+{% if url_copy %}
+<script>
+// URL 복사 버튼: 클립보드에 URL 복사 후 잠깐 '복사됨' 표시
+// navigator.clipboard 는 https/localhost 에서만 동작 → http 접속이면 textarea + execCommand 로 대체
+(function () {
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok ? Promise.resolve() : Promise.reject();
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return fallbackCopy(text);
+  }
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.btn-copy-url');
+    if (!btn) return;
+    copyText(btn.dataset.url || '').then(() => {
+      btn.textContent = '✅ 복사됨';
+      btn.classList.add('copied');
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => { btn.textContent = '📋 복사'; btn.classList.remove('copied'); }, 1500);
+    }).catch(() => {
+      prompt('복사에 실패했습니다. 아래 URL을 직접 복사하세요.', btn.dataset.url || '');
+    });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
