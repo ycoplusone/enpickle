@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 
 from app.logics.job_log import normalize_ymd
 from app.logics.survey_join import (
-    get_survey_chart_data, get_survey_table_rows, normalize_base_mm,
+    get_survey_table_rows, normalize_base_mm,
     add_marco_job, update_marco_job, MARCO_FLAGS,
 )
 
@@ -17,16 +17,12 @@ def survey_join1():
     base_mm = normalize_base_mm(request.values.get('base_mm', '').strip())
     url = request.values.get('url', '%')
 
-    sales_data, expense_data, months_data = get_survey_chart_data(base_mm)
     table_rows = get_survey_table_rows(base_mm, url)
 
     return render_template(
         'survey/survey_join.html',
         base_mm=base_mm,
         url=url,
-        sales_data=sales_data,
-        expense_data=expense_data,
-        months_data=months_data,
         table_rows=table_rows,
         today=datetime.now().strftime('%Y%m%d'),   # 마감일 지남/오늘 표시용
     )
