@@ -28,21 +28,23 @@ def get_live_list(phone: str = '', limit: int = 1000):
     cond, params = '', {'limit': limit}
     phone = normalize_phone(phone)
     if phone:
-        cond = 'WHERE phone_number LIKE :phone'
+        cond = 'WHERE b.receiver LIKE :phone'
         params['phone'] = f'%{phone}%'
 
-    total = db.session.execute(text(f"SELECT COUNT(*) FROM marco_live_info {cond}"), params).scalar() or 0
+    total = db.session.execute(text(f"SELECT COUNT(*) FROM received_phone_list b {cond}"), params).scalar() or 0
     rows = db.session.execute(text(f"""
-        SELECT phone_number
-             , instra_yn
-             , google_yn
-             , naver_yn
-             , kakao_yn
-             , Unused_token AS unused_token
-             , updated_at
-        FROM marco_live_info
+        SELECT b.custom_no 
+        	, b.receiver phone_number        	
+             , a.instra_yn
+             , a.google_yn
+             , a.naver_yn
+             , a.kakao_yn
+             , a.Unused_token AS unused_token
+             , a.updated_at
+        FROM received_phone_list b        
+        left outer join marco_live_info a on (b.receiver = a.phone_number)
         {cond}
-        ORDER BY updated_at DESC, phone_number
+        ORDER BY a.updated_at DESC, b.receiver
         LIMIT :limit
     """), params).mappings().all()
     return rows, total

@@ -17,6 +17,11 @@
     .yn-N { color: #e74c3c; font-weight: bold; }
     .yn-none { color: #bbb; }
     .no-data { padding: 40px; color: #999; }
+    .live-table th.th-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+    .live-table th.th-sort:hover { background: #f3e9f8; }
+    .live-table th.th-sort .sort-mark { font-size: 11px; color: #999; }
+    .live-table th.th-sort.asc .sort-mark,
+    .live-table th.th-sort.desc .sort-mark { color: #8e44ad; }
     @media (max-width: 700px) {
         .live-table { table-layout: auto; }
         .search-form input { flex: 1 1 100%; }
@@ -35,9 +40,10 @@
     <p class="total">전체 {{ '{:,}'.format(total) }}건{% if total > rows|length %} · 최근 {{ rows|length }}건만 표시{% endif %}</p>
 
     <div class="table-scroll">
-        <table class="live-table table-cards">
+        <table class="live-table table-cards" id="liveTable">
             <colgroup>
                 <col style="width: 60px;">   {# No #}
+                <col style="width: 120px;">  {# 사설번호 #}
                 <col>                        {# 전화번호 #}
                 {% for col in yn_columns %}<col style="width: 80px;">{% endfor %}
                 <col style="width: 110px;">  {# 잔여사용량 #}
@@ -46,29 +52,77 @@
             <thead>
                 <tr>
                     <th>No</th>
-                    <th>전화번호</th>
-                    {% for col, name in yn_columns.items() %}<th>{{ name }}</th>{% endfor %}
-                    <th>잔여사용량</th>
-                    <th>갱신일시</th>
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">사설번호 <span class="sort-mark">↕</span></th>
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">전화번호 <span class="sort-mark">↕</span></th>
+                    {% for col, name in yn_columns.items() %}<th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">{{ name }} <span class="sort-mark">↕</span></th>{% endfor %}
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">잔여사용량 <span class="sort-mark">↕</span></th>
+                    <th class="th-sort" title="클릭하면 정렬 (오름차순 → 내림차순 → 원래 순서)">갱신일시 <span class="sort-mark">↕</span></th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in rows %}
-                <tr>
-                    <td data-label="No">{{ loop.index }}</td>
-                    <td data-label="전화번호">{{ row.phone_number }}</td>
+                <tr class="js-live-row">
+                    <td data-label="No" class="js-no">{{ loop.index }}</td>
+                    <td data-label="사설번호" data-v="{{ row.custom_no or '' }}">{{ row.custom_no or '-' }}</td>
+                    <td data-label="전화번호" data-v="{{ row.phone_number or '' }}">{{ row.phone_number }}</td>
                     {% for col, name in yn_columns.items() %}
                     {% set v = row[col] %}
-                    <td data-label="{{ name }}">{% if v %}<span class="yn-{{ v }}">{{ v }}</span>{% else %}<span class="yn-none">-</span>{% endif %}</td>
+                    <td data-label="{{ name }}" data-v="{{ v or '' }}">{% if v %}<span class="yn-{{ v }}">{{ v }}</span>{% else %}<span class="yn-none">-</span>{% endif %}</td>
                     {% endfor %}
-                    <td data-label="잔여사용량">{{ row.unused_token if row.unused_token not in (none, '') else '-' }}</td>
-                    <td data-label="갱신일시" class="dt">{{ row.updated_at.strftime('%y.%m.%d %H:%M:%S') if row.updated_at else '-' }}</td>
+                    <td data-label="잔여사용량" data-v="{{ row.unused_token if row.unused_token is not none else '' }}">{{ row.unused_token if row.unused_token not in (none, '') else '-' }}</td>
+                    <td data-label="갱신일시" class="dt" data-v="{{ row.updated_at.strftime('%Y-%m-%d %H:%M:%S') if row.updated_at else '' }}">{{ row.updated_at.strftime('%y.%m.%d %H:%M:%S') if row.updated_at else '-' }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="{{ 5 + yn_columns|length }}" class="no-data">조회된 데이터가 없습니다.</td></tr>
+                <tr><td colspan="{{ 6 + yn_columns|length }}" class="no-data">조회된 데이터가 없습니다.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<script>
+// 헤더 클릭 → 화면에서만 정렬 (오름차순 → 내림차순 → 원래 순서)
+// 값이 없는 행은 항상 맨 아래, 숫자끼리는 숫자로 비교 (2 < 10). No 는 보이는 순서대로 다시 매김
+(function () {
+  const table = document.getElementById('liveTable');
+  if (!table) return;
+  const ths = Array.from(table.querySelectorAll('thead th'));
+  const tbody = table.querySelector('tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr.js-live-row'));
+  if (!rows.length) return;
+  rows.forEach((tr, i) => { tr.dataset.orgIdx = i; });   // 원래(조회) 순서 기억
+  const STATES = ['asc', 'desc', ''];
+  let curIdx = -1, state = '';
+
+  const paint = (th, s) => {
+    th.classList.toggle('asc', s === 'asc');
+    th.classList.toggle('desc', s === 'desc');
+    th.querySelector('.sort-mark').textContent = s === 'asc' ? '▲' : s === 'desc' ? '▼' : '↕';
+  };
+  const val = (tr, idx) => (tr.cells[idx].dataset.v || '').trim();
+  const isNum = v => v !== '' && !isNaN(Number(v));
+
+  ths.forEach((th, idx) => {
+    if (!th.classList.contains('th-sort')) return;
+    th.addEventListener('click', () => {
+      state = idx === curIdx ? STATES[(STATES.indexOf(state) + 1) % STATES.length] : 'asc';
+      curIdx = idx;
+      ths.forEach(o => { if (o.classList.contains('th-sort')) paint(o, o === th ? state : ''); });
+
+      const sorted = rows.slice().sort((a, b) => {
+        if (!state) return a.dataset.orgIdx - b.dataset.orgIdx;
+        const va = val(a, idx), vb = val(b, idx);
+        if (!va !== !vb) return va ? -1 : 1;               // 값 없는 행은 항상 뒤
+        const cmp = (isNum(va) && isNum(vb) ? Number(va) - Number(vb)
+                     : va.localeCompare(vb, 'ko', { numeric: true })) * (state === 'asc' ? 1 : -1);
+        return cmp || a.dataset.orgIdx - b.dataset.orgIdx; // 같은 값은 원래 순서
+      });
+      sorted.forEach((tr, i) => {
+        tr.querySelector('.js-no').textContent = i + 1;
+        tbody.appendChild(tr);
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}
