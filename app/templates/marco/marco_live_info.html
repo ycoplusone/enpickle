@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{# 전화번호별 상태: marco_live_info 조회 전용 (갱신일시 최신 순). 등록은 API /marco_live_info/save #}
+
+{% block content %}
+<style>
+    .container { max-width: 1200px; }
+    .page-title { color: #8e44ad; }
+    .search-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .search-form input { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; min-width: 200px; }
+    .search-form button, .search-form a { padding: 6px 14px; border-radius: 4px; font-size: 14px; }
+    .search-form button { background: #8e44ad; color: #fff; border: none; cursor: pointer; }
+    .search-form a { color: #555; border: 1px solid #ccc; text-decoration: none; }
+    .total { font-size: 13px; color: #555; margin-bottom: 8px; }
+    .live-table { table-layout: fixed; font-size: 14px; }
+    .live-table .dt { font-size: 13px; color: #555; }
+    .yn-Y { color: #27ae60; font-weight: bold; }
+    .yn-N { color: #e74c3c; font-weight: bold; }
+    .yn-none { color: #bbb; }
+    .no-data { padding: 40px; color: #999; }
+    @media (max-width: 700px) {
+        .live-table { table-layout: auto; }
+        .search-form input { flex: 1 1 100%; }
+    }
+</style>
+
+<div class="container py-4">
+    <h2 class="page-title">📶 번호별 상태</h2>
+
+    <form class="search-form" method="GET" action="{{ url_for('marco_live_bp.marco_live_list') }}">
+        <input type="text" name="phone" value="{{ phone }}" placeholder="전화번호 검색" inputmode="numeric">
+        <button type="submit">조회</button>
+        {% if phone %}<a href="{{ url_for('marco_live_bp.marco_live_list') }}">전체</a>{% endif %}
+    </form>
+
+    <p class="total">전체 {{ '{:,}'.format(total) }}건{% if total > rows|length %} · 최근 {{ rows|length }}건만 표시{% endif %}</p>
+
+    <div class="table-scroll">
+        <table class="live-table table-cards">
+            <colgroup>
+                <col style="width: 60px;">   {# No #}
+                <col>                        {# 전화번호 #}
+                {% for col in yn_columns %}<col style="width: 80px;">{% endfor %}
+                <col style="width: 110px;">  {# 잔여사용량 #}
+                <col style="width: 150px;">  {# 갱신일시 #}
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>전화번호</th>
+                    {% for col, name in yn_columns.items() %}<th>{{ name }}</th>{% endfor %}
+                    <th>잔여사용량</th>
+                    <th>갱신일시</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td data-label="No">{{ loop.index }}</td>
+                    <td data-label="전화번호">{{ row.phone_number }}</td>
+                    {% for col, name in yn_columns.items() %}
+                    {% set v = row[col] %}
+                    <td data-label="{{ name }}">{% if v %}<span class="yn-{{ v }}">{{ v }}</span>{% else %}<span class="yn-none">-</span>{% endif %}</td>
+                    {% endfor %}
+                    <td data-label="잔여사용량">{{ row.unused_token if row.unused_token not in (none, '') else '-' }}</td>
+                    <td data-label="갱신일시" class="dt">{{ row.updated_at.strftime('%y.%m.%d %H:%M:%S') if row.updated_at else '-' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ 5 + yn_columns|length }}" class="no-data">조회된 데이터가 없습니다.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
