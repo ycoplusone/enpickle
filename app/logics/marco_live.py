@@ -9,7 +9,15 @@ YN_COLUMNS = {
     'google_yn': '구글',
     'naver_yn': '네이버',
     'kakao_yn': '카카오',
+    'utube_yn': '유튜브',
 }
+# 당일 집계 컬럼 (조회 전용) : 쿼리 별칭 → 화면 이름
+CNT_COLUMNS = [
+    ('y_cnt', '당일성공'),
+    ('n_cnt', '당일실패'),
+    ('left_cnt', '당일잔여'),
+    ('due_tomorrow_cnt', '내일마감'),
+]
 TOKEN_COLUMN = 'Unused_token'   # 잔여사용량 (varchar 32)
 TOKEN_MAX_LEN = 32
 
@@ -39,10 +47,34 @@ def get_live_list(phone: str = '', limit: int = 1000):
              , a.google_yn
              , a.naver_yn
              , a.kakao_yn
+             , a.utube_yn
              , a.Unused_token AS unused_token
              , a.updated_at
-        FROM received_phone_list b        
-        left outer join marco_live_info a on (b.receiver = a.phone_number)
+                , COALESCE(c.y_cnt,0) y_cnt
+                , COALESCE(c.n_cnt,0) n_cnt
+                , (d.d_cnt - COALESCE(c.t_cnt,0)) left_cnt
+                , d.t_cnt due_tomorrow_cnt
+            FROM received_phone_list b        
+            left outer join marco_live_info a on (b.receiver = a.phone_number)
+            left outer join (
+                select 
+                md.phone_number 
+                , sum(case when md.status = 'y' then 1 else 0 end ) y_cnt
+                , sum(case when md.status != 'y' then 1 else 0 end ) n_cnt
+                , count(1) t_cnt
+                from marco_detail md 
+                where DATE_FORMAT(md.created_at, '%Y%m%d') = DATE_FORMAT(CURDATE(), '%Y%m%d')  
+                and md.mi_seq in ( select  seq from marco_info  where due_dt in ( DATE_FORMAT(CURDATE(), '%Y%m%d')  ) and flag='pickle' )
+                group by md.phone_number
+            ) c on (b.receiver = c.phone_number)
+            ,  (
+                select 
+                sum(case when a.due_dt = DATE_FORMAT(CURDATE(), '%Y%m%d') then 1 end ) d_cnt
+                , sum(case when a.due_dt = DATE_FORMAT( CURDATE() + INTERVAL 1 DAY , '%Y%m%d') then 1 end ) t_cnt
+                from marco_info a
+                where a.due_dt in ( DATE_FORMAT(CURDATE(), '%Y%m%d') , DATE_FORMAT( CURDATE() + INTERVAL 1 DAY , '%Y%m%d') )
+                and a.flag='pickle'
+            ) d 
         {cond}
         ORDER BY a.updated_at DESC, b.receiver
         LIMIT :limit
